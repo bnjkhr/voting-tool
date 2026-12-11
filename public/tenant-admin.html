@@ -1178,6 +1178,20 @@
             grid-column: 1 / -1;
         }
 
+        /* Breite Fenster: Das Board bricht aus dem Container aus und nutzt die
+           Fensterbreite (höchstens 2400 px). Kopf, Tabs und Filter bleiben
+           schmal und lesbar. Unter 180 px je Spalte wird gescrollt statt
+           gestaucht. */
+        @media (min-width: 901px) {
+            .board-columns {
+                --board-width: max(100%, min(100vw - 2 * var(--spacing-xl), 2400px));
+                width: var(--board-width);
+                margin-left: calc((100% - var(--board-width)) / 2);
+                grid-auto-columns: minmax(180px, 1fr);
+                overflow-x: auto;
+            }
+        }
+
         .board-column {
             display: grid;
             grid-template-columns: minmax(0, 1fr);
