@@ -2665,85 +2665,105 @@ for (const [where, cardType, column] of [
 }
 
 // ---------------------------------------------------------------------------
-// RL-021: Zurückstellen (nur private Workspaces)
+// RL-021/RL-022: Spalte „Zurückgestellt“ (nur private Workspaces)
 // ---------------------------------------------------------------------------
 
-const DEFER_ACTION = (attributes) => attributes['data-action'] === 'defer-card';
+const columnKeys = (board) => parseTags(board.markup('boardColumns'))
+  .filter(({ attributes }) => /(^| )board-column( |$)/.test(attributes.class || ''))
+  .map(({ attributes }) => attributes['data-column']);
 
-test('Privat: Menü bietet „Zurückstellen“, Klick stellt ohne Rückfrage zurück', async () => {
+test('Privat: „Zurückgestellt“ steht rechts neben „Fertig“, mit Zähler', async () => {
+  const board = await openConsole([
+    entry('a'),
+    entry('z1', { status: 'zurückgestellt' }),
+    entry('z2', { status: 'zurückgestellt', type: 'feature' }),
+  ], { workspace: 'private' });
+
+  assert.deepEqual(columnKeys(board), ['offen', 'arbeit', 'test', 'wartet', 'fertig', 'zurueck']);
+  assert.deepEqual(board.cardsIn('offen'), ['a']);
+  assert.deepEqual(board.cardsIn('zurueck').sort(), ['z1', 'z2']);
+  assert.match(board.columnMarkup('zurueck'), /<span>Zurückgestellt<\/span> <span class="board-column-count">2</);
+  assert.match(board.markup('boardSwitcher'), /Zurückgestellt<\/span>\s*<strong>2</);
+  // Neues wird nicht gleich zurückgestellt.
+  assert.equal(board.columnMarkup('zurueck').includes('new-open'), false);
+});
+
+test('Öffentlicher Workspace: keine Spalte und kein Ziel „Zurückgestellt“', async () => {
+  const board = await openConsole([entry('a')], { workspace: 'active' });
+
+  assert.deepEqual(columnKeys(board), ['offen', 'arbeit', 'test', 'wartet', 'fertig']);
+  assert.equal(board.markup('boardSwitcher').includes('Zurückgestellt'), false);
+  assert.equal(board.moveTargets('a').includes('zurueck'), false);
+});
+
+test('viewer: kein „Verschieben nach“, auch nicht nach „Zurückgestellt“', async () => {
+  const board = await openConsole([entry('a'), entry('z', { status: 'zurückgestellt' })],
+    { workspace: 'private', role: 'viewer' });
+
+  assert.deepEqual(board.moveTargets('a'), []);
+  assert.deepEqual(board.moveTargets('z'), []);
+});
+
+test('„Verschieben nach“ → „Zurückgestellt“: ohne Mail-Rückfrage, Karte wechselt die Spalte', async () => {
   const board = await openConsole([entry('a', { userFingerprint: 'web:x' })], { workspace: 'private' });
 
-  assert.ok(board.cardMarkup('a').includes('>Zurückstellen</button>'));
-  board.element('boardColumns').fire('click', fakeEvent(board.find('boardColumns', DEFER_ACTION)));
+  assert.ok(board.moveTargets('a').includes('zurueck'));
+  board.pressMove('a', 'zurueck');
   await settle();
 
   assert.deepEqual(board.calls.confirm, []);
   assert.deepEqual(board.writes(), [{ method: 'PUT', url: statusPath('a'), body: { status: 'zurückgestellt' } }]);
   assert.deepEqual(board.cardsIn('offen'), []);
+  assert.deepEqual(board.cardsIn('zurueck'), ['a']);
 });
 
-test('Öffentlicher Workspace und viewer: kein „Zurückstellen“', async () => {
-  for (const options of [{ workspace: 'active' }, { workspace: 'private', role: 'viewer' }]) {
-    const board = await openConsole([entry('a')], options);
-    assert.equal(board.markup('boardColumns').includes('Zurückstellen'), false, JSON.stringify(options));
-  }
+test('Ziehen in „Zurückgestellt“ stellt zurück', async () => {
+  const board = await privateConsole([entry('a')]);
+  const start = fakeEvent(board.card('a'));
+  board.element('boardColumns').fire('dragstart', start);
+  board.send('drop', board.column('zurueck'), { dataTransfer: start.dataTransfer });
+  await settle();
+
+  assert.deepEqual(board.writes(), [{ method: 'PUT', url: statusPath('a'), body: { status: 'zurückgestellt' } }]);
 });
 
-test('Zurückgestellte fehlen auf dem Board, der Link nennt die Anzahl je Board', async () => {
-  const board = await openConsole([
-    entry('a'),
-    entry('z1', { status: 'zurückgestellt' }),
-    entry('z2', { status: 'zurückgestellt', type: 'feature' }),
-    entry('z3', { status: 'zurückgestellt', appId: 'a2', app: { id: 'a2', name: 'iOS' } }),
-  ], { workspace: 'private' });
+for (const [type, status] of [['ticket', 'offen'], ['feature', 'wird geprüft']]) {
+  test(`Zurückholen (${type}): „Verschieben nach“ → „Offen“ setzt „${status}“`, async () => {
+    const board = await openConsole([entry('z', { type, status: 'zurückgestellt' })], { workspace: 'private' });
 
-  assert.deepEqual(board.cardsIn('offen'), ['a']);
-  assert.equal(board.element('boardDeferred').classList.contains('is-hidden'), false);
-  assert.equal(board.element('boardDeferredLink').textContent, '3 zurückgestellt ansehen');
+    assert.equal(board.moveTargets('z').includes('zurueck'), false);
+    board.pressMove('z', 'offen');
+    await settle();
 
-  board.app.boardFilters.appId = 'a1';
-  board.app.renderBoard();
-  assert.equal(board.element('boardDeferredLink').textContent, '2 zurückgestellt ansehen');
+    assert.deepEqual(board.writes(), [{ method: 'PUT', url: statusPath('z'), body: { status } }]);
+    assert.deepEqual(board.cardsIn('zurueck'), []);
+    assert.deepEqual(board.cardsIn('offen'), ['z']);
+  });
+}
+
+test('Zurückholen kann mailen: Rückfrage wie bei jedem Wechsel', async () => {
+  const board = await openConsole([entry('z', { status: 'zurückgestellt', userFingerprint: 'web:x' })],
+    { workspace: 'private', confirmAnswer: false });
+  board.pressMove('z', 'arbeit');
+  await settle();
+
+  assert.equal(board.calls.confirm.length, 1);
+  assert.deepEqual(board.writes(), []);
 });
 
-test('Ohne Zurückgestellte kein Link', async () => {
-  const board = await openConsole([entry('a')], { workspace: 'private' });
-
-  assert.equal(board.element('boardDeferred').classList.contains('is-hidden'), true);
-});
-
-test('Der Link öffnet „Einträge“ mit dem Filter „zurückgestellt“ und dem gewählten Board', async () => {
-  const board = await openConsole([
-    entry('a'),
-    entry('z1', { status: 'zurückgestellt', title: 'Später A' }),
-    entry('z2', { status: 'zurückgestellt', appId: 'a2', app: { id: 'a2', name: 'iOS' }, title: 'Später B' }),
-  ], { workspace: 'private' });
-  board.app.boardFilters.appId = 'a1';
-
-  board.element('boardDeferred').fire('click', fakeEvent(fakeTarget({ 'data-action': 'show-deferred' })));
-
-  assert.deepEqual({ ...board.app.filters }, { app: 'a1', type: '', status: 'zurückgestellt', approval: '', release: '' });
-  assert.equal(board.app.activeView, 'entries');
-  const list = board.element('suggestionsList').innerHTML;
-  assert.ok(list.includes('Später A'));
-  assert.equal(list.includes('Später B'), false);
-  // Zurückholen geht über das Status-Menü der Karte.
-  assert.ok(list.includes('<option value="offen"'));
-});
-
-test('„Fertig“-Karten bieten kein „Zurückstellen“', async () => {
+test('„Fertig“-Karten lassen sich nicht zurückstellen', async () => {
   const board = await openConsole([entry('g', { status: 'gelöst' })], { workspace: 'private' });
 
-  assert.equal(board.cardMarkup('g').includes('Zurückstellen'), false);
+  assert.equal(board.moveTargets('g').includes('zurueck'), false);
 });
 
-test('Die Anzahl im Link folgt dem Board, nicht dem Label', async () => {
-  const board = await openConsole([
-    entry('z1', { status: 'zurückgestellt', labels: ['Feedback'] }),
-    entry('z2', { status: 'zurückgestellt' }),
-  ], { workspace: 'private' });
-  board.app.boardFilters.label = 'Feedback';
-  board.app.renderBoard();
+test('Wartet eine öffentliche Änderung, fragt Zurückstellen nach', async () => {
+  const board = await openBoard([entry('a', { status: 'im Test' })], {
+    workspace: 'private', confirmAnswer: false, feedback: connected([waitingLink('a')]),
+  });
+  board.pressMove('a', 'zurueck');
+  await settle();
 
-  assert.equal(board.element('boardDeferredLink').textContent, '2 zurückgestellt ansehen');
+  assert.deepEqual(board.calls.confirm, ['Die wartende öffentliche Änderung verfällt dabei. Trotzdem zurückstellen?']);
+  assert.equal(board.writes().some(({ url }) => url === statusPath('a')), false);
 });

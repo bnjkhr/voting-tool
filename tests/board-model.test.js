@@ -38,13 +38,14 @@ function entry(fields = {}) {
 
 const titles = (column) => column.items.map((item) => item.title);
 
-test('COLUMNS: fünf Spalten in fester Reihenfolge', () => {
+test('COLUMNS: sechs Spalten in fester Reihenfolge, „Zurückgestellt“ zuletzt', () => {
   assert.deepEqual(COLUMNS, [
     { key: 'offen', label: 'Offen' },
     { key: 'arbeit', label: 'In Arbeit' },
     { key: 'test', label: 'Im Test' },
     { key: 'wartet', label: 'Wartet' },
     { key: 'fertig', label: 'Fertig' },
+    { key: 'zurueck', label: 'Zurückgestellt' },
   ]);
 });
 
@@ -435,4 +436,11 @@ test('boardColorSlots: versteht Firestore-Zeitstempel und fehlende Angaben', () 
 
   assert.deepEqual(slotsOf(apps), { ohne: 0, frueh: 1, spaet: 2 });
   assert.deepEqual(slotsOf([]), {});
+});
+
+test('Zurückgestellt: eigene Spalte, Ablegen setzt den Status für Tickets und Features', () => {
+  assert.equal(columnFor({ approved: true, type: 'ticket', status: 'zurückgestellt' }), 'zurueck');
+  assert.equal(columnFor({ approved: true, type: 'feature', status: 'zurückgestellt' }), 'zurueck');
+  assert.equal(statusFor('zurueck', 'ticket'), 'zurückgestellt');
+  assert.equal(statusFor('zurueck', 'feature'), 'zurückgestellt');
 });

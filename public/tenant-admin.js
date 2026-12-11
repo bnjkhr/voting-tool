@@ -736,13 +736,6 @@ class TenantAdminApp {
             this.moveCard(trigger.dataset.id, trigger.dataset.column);
         });
         columns.addEventListener('click', event => {
-            const trigger = event.target.closest('[data-action="defer-card"]');
-            if (trigger) this.deferCard(trigger.dataset.id);
-        });
-        document.getElementById('boardDeferred').addEventListener('click', event => {
-            if (event.target.closest('[data-action="show-deferred"]')) this.showDeferred();
-        });
-        columns.addEventListener('click', event => {
             const link = event.target.closest('[data-action="link-card"]');
             if (link) this.linkCard(link.dataset.id);
             const unlink = event.target.closest('[data-action="unlink-card"]');
@@ -826,45 +819,10 @@ class TenantAdminApp {
         return this.settings?.tenant?.status === 'private';
     }
 
-    // Zurückstellen gibt es nur in privaten Workspaces und nur für offene
-    // Karten auf dem Board: Erledigtes stellt man nicht zurück.
-    canDefer(item) {
-        const column = window.BoardModel.columnFor(item);
-        return this.canManageWorkspace() && this.isPrivateWorkspace()
-            && column !== null && column !== 'fertig';
-    }
-
-    async deferCard(suggestionId) {
-        const item = this.suggestions.find(entry => entry.id === suggestionId);
-        if (!item || this.movingCards.has(suggestionId) || !this.canDefer(item)) return;
-
-        this.movingCards.add(suggestionId);
-        try {
-            // Zurückstellen mailt nie (Server). Gefragt wird nur, wenn dabei eine
-            // wartende öffentliche Änderung verfällt.
-            if (this.feedbackLink(suggestionId)?.pendingStatus
-                && !confirm('Die wartende öffentliche Änderung verfällt dabei. Trotzdem zurückstellen?')) {
-                return;
-            }
-            await this.updateStatus(suggestionId, window.BoardModel.DEFERRED_STATUS);
-        } finally {
-            this.movingCards.delete(suggestionId);
-            this.renderBoard();
-        }
-    }
-
-    // Öffnet „Einträge“ mit genau den Zurückgestellten des gewählten Boards.
-    showDeferred() {
-        this.renderStatusFilter(); // damit die Option „zurückgestellt“ sicher dasteht
-        const values = { appFilter: this.boardFilters.appId, statusFilter: window.BoardModel.DEFERRED_STATUS };
-        ['appFilter', 'typeFilter', 'statusFilter', 'approvalFilter', 'releaseFilter'].forEach(id => {
-            document.getElementById(id).value = values[id] || '';
-        });
-        this.applyFilters();
-        this.switchView('entries');
-        const filterPanel = document.getElementById('filterPanel');
-        if (filterPanel) filterPanel.open = true;
-        document.getElementById('suggestionsList').scrollIntoView?.({ block: 'start' });
+    // „Zurückgestellt“ gibt es nur in privaten Workspaces (RL-022).
+    boardColumns() {
+        return window.BoardModel.COLUMNS
+            .filter(({ key }) => key !== window.BoardModel.DEFERRED_COLUMN || this.isPrivateWorkspace());
     }
 
     openComposer(column) {
@@ -1403,13 +1361,16 @@ ${this.escapeHtml(draft[field])}</textarea>
     }
 
     // Nur Einträge, die auf dem Board stehen: Nicht freigegebene würde der
-    // Statuswechsel nebenbei freigeben.
+    // Statuswechsel nebenbei freigeben. Zurückgestellt wird nur in privaten
+    // Workspaces und nur, was noch nicht erledigt ist.
     canMoveTo(item, columnKey) {
         const current = window.BoardModel.columnFor(item);
+        const deferring = columnKey === window.BoardModel.DEFERRED_COLUMN;
         return this.canManageWorkspace()
             && current !== null
             && current !== columnKey
-            && window.BoardModel.statusFor(columnKey, item.type) !== null;
+            && window.BoardModel.statusFor(columnKey, item.type) !== null
+            && (!deferring || (this.isPrivateWorkspace() && current !== 'fertig'));
     }
 
     async moveCard(suggestionId, columnKey) {
@@ -1420,10 +1381,7 @@ ${this.escapeHtml(draft[field])}</textarea>
         const hadFocus = Boolean(this.boardFocusKey());
         this.movingCards.add(suggestionId);
         try {
-            if (window.BoardModel.needsConfirm(item)
-                && !confirm('Dieser Wechsel kann eine E-Mail an die einreichende Person schicken. Trotzdem verschieben?')) {
-                return;
-            }
+            if (!this.confirmMove(item, columnKey)) return;
             await this.updateStatus(suggestionId, window.BoardModel.statusFor(columnKey, item.type));
         } finally {
             this.movingCards.delete(suggestionId);
@@ -1432,6 +1390,17 @@ ${this.escapeHtml(draft[field])}</textarea>
             this.renderBoard();
             if (hadFocus) this.focusMovedCard(suggestionId, columnKey);
         }
+    }
+
+    // Zurückstellen mailt nie (Server). Gefragt wird dann nur, wenn dabei eine
+    // wartende öffentliche Änderung verfällt.
+    confirmMove(item, columnKey) {
+        if (columnKey === window.BoardModel.DEFERRED_COLUMN) {
+            return !this.feedbackLink(item.id)?.pendingStatus
+                || confirm('Die wartende öffentliche Änderung verfällt dabei. Trotzdem zurückstellen?');
+        }
+        return !window.BoardModel.needsConfirm(item)
+            || confirm('Dieser Wechsel kann eine E-Mail an die einreichende Person schicken. Trotzdem verschieben?');
     }
 
     boardFocusKey() {
@@ -1479,10 +1448,6 @@ ${this.escapeHtml(draft[field])}</textarea>
             ? '1 Eintrag wartet auf Freigabe. Du findest ihn unter Einträge.'
             : `${board.pendingCount} Einträge warten auf Freigabe. Du findest sie unter Einträge.`;
 
-        document.getElementById('boardDeferred').classList.toggle('is-hidden', board.deferredCount === 0);
-        document.getElementById('boardDeferredLink').textContent =
-            `${board.deferredCount} zurückgestellt ansehen`;
-
         // Neuzeichnen ersetzt die Elemente: Fokus, Schreibmarke und
         // Aufgeklapptes merken. Die Eingaben selbst stehen in this.composer.
         const focusKey = this.boardFocusKey();
@@ -1492,7 +1457,8 @@ ${this.escapeHtml(draft[field])}</textarea>
         const openCards = new Set([...columns.querySelectorAll('.board-card-details[open]')]
             .map(details => details.closest('[data-board-card]').dataset.boardCard));
 
-        document.getElementById('boardSwitcher').innerHTML = window.BoardModel.COLUMNS.map(({ key, label: name }) => `
+        const shown = this.boardColumns();
+        document.getElementById('boardSwitcher').innerHTML = shown.map(({ key, label: name }) => `
             <button type="button" class="board-switch ${key === this.boardColumn ? 'is-active' : ''}"
                     data-action="board-column" data-column="${key}" data-focus="switch:${key}"
                     aria-pressed="${key === this.boardColumn}">
@@ -1504,11 +1470,11 @@ ${this.escapeHtml(draft[field])}</textarea>
         const draggable = this.canManageWorkspace() && window.matchMedia(TenantAdminApp.WIDE_BOARD).matches;
         const colors = window.BoardModel.boardColorSlots(this.apps);
         const canCreate = this.canCreateTickets();
-        columns.innerHTML = window.BoardModel.COLUMNS.map(({ key, label: name }) => {
+        columns.innerHTML = shown.map(({ key, label: name }) => {
             const { items, total } = board.columns[key];
-            // „Fertig“ bekommt kein „+ Ticket“: Neues ist nie erledigt.
+            // „Fertig“ und „Zurückgestellt“ bekommen kein „+ Ticket“.
             let create = '';
-            if (canCreate && key !== 'fertig') {
+            if (canCreate && key !== 'fertig' && key !== window.BoardModel.DEFERRED_COLUMN) {
                 create = this.composer?.column === key
                     ? this.renderComposer(name, colors, openMenu)
                     : `<button type="button" class="board-new-link" data-action="new-open" data-column="${key}" data-focus="add:${key}">+ Ticket</button>`;
@@ -1565,10 +1531,7 @@ ${this.escapeHtml(draft[field])}</textarea>
             this.boardFilters.appId ? '' : badge(item.app?.name, this.boardTagClass(item.appId, colors)),
             ...(item.labels || []).map(label => badge(label)),
         ].join('');
-        const targets = window.BoardModel.COLUMNS.filter(({ key }) => this.canMoveTo(item, key));
-        const defer = this.canDefer(item)
-            ? `<button type="button" class="board-move-defer" data-action="defer-card" data-id="${id}" data-focus="menu:${id}">Zurückstellen</button>`
-            : '';
+        const targets = this.boardColumns().filter(({ key }) => this.canMoveTo(item, key));
 
         return `
             <article class="board-card" data-board-card="${id}"${draggable ? ' draggable="true"' : ''}>
@@ -1582,12 +1545,11 @@ ${this.escapeHtml(draft[field])}</textarea>
                 </details>
                 ${this.renderPublicLine(item)}
                 ${this.renderPublicActions(item)}
-                ${targets.length || defer ? `
+                ${targets.length ? `
                 <details class="board-card-move" name="board-card-move">
                     <summary data-focus="menu:${id}">Verschieben nach</summary>
                     <div class="board-move-options">
                         ${targets.map(({ key, label }) => `<button type="button" data-action="move-card" data-id="${id}" data-column="${key}" data-focus="menu:${id}">${label}</button>`).join('')}
-                        ${defer}
                     </div>
                 </details>` : ''}
             </article>

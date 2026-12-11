@@ -8,7 +8,13 @@
         { key: 'test', label: 'Im Test' },
         { key: 'wartet', label: 'Wartet' },
         { key: 'fertig', label: 'Fertig' },
+        // Nur in privaten Workspaces (RL-022), die Konsole blendet sie sonst aus.
+        { key: 'zurueck', label: 'Zurückgestellt' },
     ];
+
+    // Nicht verworfen, nur nicht jetzt (RL-021): eigene Spalte ganz rechts.
+    const DEFERRED_STATUS = 'zurückgestellt';
+    const DEFERRED_COLUMN = 'zurueck';
 
     // Welche Status eine Spalte zeigt. Der erste ist der, den Ablegen setzt.
     const TICKET_COLUMNS = {
@@ -17,6 +23,7 @@
         test: ['im Test'],
         wartet: ['wartend'],
         fertig: ['gelöst'],
+        zurueck: [DEFERRED_STATUS],
     };
     // Features kennen kein „Wartet“.
     const FEATURE_COLUMNS = {
@@ -24,12 +31,10 @@
         arbeit: ['wird umgesetzt'],
         test: ['im Test'],
         fertig: ['ist umgesetzt'],
+        zurueck: [DEFERRED_STATUS],
     };
 
-    // Nicht verworfen, nur nicht jetzt (RL-021): fehlt auf dem Board, die
-    // Konsole verlinkt die Einträge unter „Einträge“.
-    const DEFERRED_STATUS = 'zurückgestellt';
-    const HIDDEN_STATUSES = ['geschlossen', 'wird nicht umgesetzt', DEFERRED_STATUS];
+    const HIDDEN_STATUSES = ['geschlossen', 'wird nicht umgesetzt'];
     const PRIORITY_ORDER = ['kritisch', 'hoch', 'mittel', 'niedrig'];
     const DONE_LIMIT = 20;
 
@@ -103,9 +108,6 @@
         return {
             columns,
             pendingCount: matching.filter(item => !item.approved).length,
-            // Nur nach Board: Der Link öffnet „Einträge“, und dort gibt es keinen Label-Filter.
-            deferredCount: items.filter(item => item.status === DEFERRED_STATUS
-                && (!appId || item.appId === appId)).length,
             // Aus allen Einträgen, sonst schrumpft die Auswahl auf das gewählte Label.
             labels: [...new Set(items.flatMap(item => item.labels || []))]
                 .sort((a, b) => String(a).localeCompare(String(b), 'de')),
@@ -179,7 +181,7 @@
     }
 
     const api = {
-        COLUMNS, DEFERRED_STATUS, columnFor, statusFor, needsConfirm, buildBoard, publicLine, unapprovedSummary,
+        COLUMNS, DEFERRED_STATUS, DEFERRED_COLUMN, columnFor, statusFor, needsConfirm, buildBoard, publicLine, unapprovedSummary,
         pendingLine, testAction, boardColorSlots,
     };
 
