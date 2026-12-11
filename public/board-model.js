@@ -103,7 +103,9 @@
         return {
             columns,
             pendingCount: matching.filter(item => !item.approved).length,
-            deferredCount: matching.filter(item => item.status === DEFERRED_STATUS).length,
+            // Nur nach Board: Der Link öffnet „Einträge“, und dort gibt es keinen Label-Filter.
+            deferredCount: items.filter(item => item.status === DEFERRED_STATUS
+                && (!appId || item.appId === appId)).length,
             // Aus allen Einträgen, sonst schrumpft die Auswahl auf das gewählte Label.
             labels: [...new Set(items.flatMap(item => item.labels || []))]
                 .sort((a, b) => String(a).localeCompare(String(b), 'de')),

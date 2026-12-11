@@ -826,11 +826,12 @@ class TenantAdminApp {
         return this.settings?.tenant?.status === 'private';
     }
 
-    // Zurückstellen gibt es nur in privaten Workspaces und nur für Karten auf
-    // dem Board (wie canMoveTo).
+    // Zurückstellen gibt es nur in privaten Workspaces und nur für offene
+    // Karten auf dem Board: Erledigtes stellt man nicht zurück.
     canDefer(item) {
+        const column = window.BoardModel.columnFor(item);
         return this.canManageWorkspace() && this.isPrivateWorkspace()
-            && window.BoardModel.columnFor(item) !== null;
+            && column !== null && column !== 'fertig';
     }
 
     async deferCard(suggestionId) {
@@ -839,7 +840,12 @@ class TenantAdminApp {
 
         this.movingCards.add(suggestionId);
         try {
-            // Zurückstellen mailt nie (Server), deshalb keine Rückfrage.
+            // Zurückstellen mailt nie (Server). Gefragt wird nur, wenn dabei eine
+            // wartende öffentliche Änderung verfällt.
+            if (this.feedbackLink(suggestionId)?.pendingStatus
+                && !confirm('Die wartende öffentliche Änderung verfällt dabei. Trotzdem zurückstellen?')) {
+                return;
+            }
             await this.updateStatus(suggestionId, window.BoardModel.DEFERRED_STATUS);
         } finally {
             this.movingCards.delete(suggestionId);

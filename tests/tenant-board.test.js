@@ -2730,3 +2730,20 @@ test('Der Link öffnet „Einträge“ mit dem Filter „zurückgestellt“ und 
   // Zurückholen geht über das Status-Menü der Karte.
   assert.ok(list.includes('<option value="offen"'));
 });
+
+test('„Fertig“-Karten bieten kein „Zurückstellen“', async () => {
+  const board = await openConsole([entry('g', { status: 'gelöst' })], { workspace: 'private' });
+
+  assert.equal(board.cardMarkup('g').includes('Zurückstellen'), false);
+});
+
+test('Die Anzahl im Link folgt dem Board, nicht dem Label', async () => {
+  const board = await openConsole([
+    entry('z1', { status: 'zurückgestellt', labels: ['Feedback'] }),
+    entry('z2', { status: 'zurückgestellt' }),
+  ], { workspace: 'private' });
+  board.app.boardFilters.label = 'Feedback';
+  board.app.renderBoard();
+
+  assert.equal(board.element('boardDeferredLink').textContent, '2 zurückgestellt ansehen');
+});
