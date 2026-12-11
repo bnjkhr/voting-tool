@@ -736,6 +736,13 @@ class TenantAdminApp {
             this.moveCard(trigger.dataset.id, trigger.dataset.column);
         });
         columns.addEventListener('click', event => {
+            const trigger = event.target.closest('[data-action="defer-card"]');
+            if (trigger) this.deferCard(trigger.dataset.id);
+        });
+        document.getElementById('boardDeferred').addEventListener('click', event => {
+            if (event.target.closest('[data-action="show-deferred"]')) this.showDeferred();
+        });
+        columns.addEventListener('click', event => {
             const link = event.target.closest('[data-action="link-card"]');
             if (link) this.linkCard(link.dataset.id);
             const unlink = event.target.closest('[data-action="unlink-card"]');
@@ -812,7 +819,52 @@ class TenantAdminApp {
     // Anlegen gibt es nur in privaten Workspaces, sonst wäre der Eintrag sofort
     // öffentlich. Der Server prüft das selbst.
     canCreateTickets() {
-        return this.canManageWorkspace() && this.settings?.tenant?.status === 'private' && this.apps.length > 0;
+        return this.canManageWorkspace() && this.isPrivateWorkspace() && this.apps.length > 0;
+    }
+
+    isPrivateWorkspace() {
+        return this.settings?.tenant?.status === 'private';
+    }
+
+    // Zurückstellen gibt es nur in privaten Workspaces und nur für offene
+    // Karten auf dem Board: Erledigtes stellt man nicht zurück.
+    canDefer(item) {
+        const column = window.BoardModel.columnFor(item);
+        return this.canManageWorkspace() && this.isPrivateWorkspace()
+            && column !== null && column !== 'fertig';
+    }
+
+    async deferCard(suggestionId) {
+        const item = this.suggestions.find(entry => entry.id === suggestionId);
+        if (!item || this.movingCards.has(suggestionId) || !this.canDefer(item)) return;
+
+        this.movingCards.add(suggestionId);
+        try {
+            // Zurückstellen mailt nie (Server). Gefragt wird nur, wenn dabei eine
+            // wartende öffentliche Änderung verfällt.
+            if (this.feedbackLink(suggestionId)?.pendingStatus
+                && !confirm('Die wartende öffentliche Änderung verfällt dabei. Trotzdem zurückstellen?')) {
+                return;
+            }
+            await this.updateStatus(suggestionId, window.BoardModel.DEFERRED_STATUS);
+        } finally {
+            this.movingCards.delete(suggestionId);
+            this.renderBoard();
+        }
+    }
+
+    // Öffnet „Einträge“ mit genau den Zurückgestellten des gewählten Boards.
+    showDeferred() {
+        this.renderStatusFilter(); // damit die Option „zurückgestellt“ sicher dasteht
+        const values = { appFilter: this.boardFilters.appId, statusFilter: window.BoardModel.DEFERRED_STATUS };
+        ['appFilter', 'typeFilter', 'statusFilter', 'approvalFilter', 'releaseFilter'].forEach(id => {
+            document.getElementById(id).value = values[id] || '';
+        });
+        this.applyFilters();
+        this.switchView('entries');
+        const filterPanel = document.getElementById('filterPanel');
+        if (filterPanel) filterPanel.open = true;
+        document.getElementById('suggestionsList').scrollIntoView?.({ block: 'start' });
     }
 
     openComposer(column) {
@@ -1427,6 +1479,10 @@ ${this.escapeHtml(draft[field])}</textarea>
             ? '1 Eintrag wartet auf Freigabe. Du findest ihn unter Einträge.'
             : `${board.pendingCount} Einträge warten auf Freigabe. Du findest sie unter Einträge.`;
 
+        document.getElementById('boardDeferred').classList.toggle('is-hidden', board.deferredCount === 0);
+        document.getElementById('boardDeferredLink').textContent =
+            `${board.deferredCount} zurückgestellt ansehen`;
+
         // Neuzeichnen ersetzt die Elemente: Fokus, Schreibmarke und
         // Aufgeklapptes merken. Die Eingaben selbst stehen in this.composer.
         const focusKey = this.boardFocusKey();
@@ -1510,6 +1566,9 @@ ${this.escapeHtml(draft[field])}</textarea>
             ...(item.labels || []).map(label => badge(label)),
         ].join('');
         const targets = window.BoardModel.COLUMNS.filter(({ key }) => this.canMoveTo(item, key));
+        const defer = this.canDefer(item)
+            ? `<button type="button" class="board-move-defer" data-action="defer-card" data-id="${id}" data-focus="menu:${id}">Zurückstellen</button>`
+            : '';
 
         return `
             <article class="board-card" data-board-card="${id}"${draggable ? ' draggable="true"' : ''}>
@@ -1523,11 +1582,12 @@ ${this.escapeHtml(draft[field])}</textarea>
                 </details>
                 ${this.renderPublicLine(item)}
                 ${this.renderPublicActions(item)}
-                ${targets.length ? `
+                ${targets.length || defer ? `
                 <details class="board-card-move" name="board-card-move">
                     <summary data-focus="menu:${id}">Verschieben nach</summary>
                     <div class="board-move-options">
                         ${targets.map(({ key, label }) => `<button type="button" data-action="move-card" data-id="${id}" data-column="${key}" data-focus="menu:${id}">${label}</button>`).join('')}
+                        ${defer}
                     </div>
                 </details>` : ''}
             </article>
@@ -1946,9 +2006,10 @@ ${this.escapeHtml(draft[field])}</textarea>
 
     renderSuggestionCard(item) {
         const canManage = this.canManageWorkspace();
-        const statuses = item.type === 'feature'
-            ? TenantAdminApp.FEATURE_STATUSES
-            : TenantAdminApp.TICKET_STATUSES;
+        const statuses = [
+            ...(item.type === 'feature' ? TenantAdminApp.FEATURE_STATUSES : TenantAdminApp.TICKET_STATUSES),
+            ...(this.isPrivateWorkspace() ? [window.BoardModel.DEFERRED_STATUS] : []),
+        ];
         const typeLabel = item.type === 'bug' ? 'Bug' : item.type === 'ticket' ? 'Ticket' : 'Feature';
         const approvalBadge = item.approved
             ? '<span class="tenant-badge is-success">Freigegeben</span>'

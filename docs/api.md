@@ -428,6 +428,8 @@ Zuordnung auf.
 
 **Status (Bug/Ticket):** `neu`, `offen`, `in Bearbeitung`, `im Test`, `wartend`, `gelöst`, `geschlossen`
 
+**Nur in privaten Workspaces, alle Typen:** `zurückgestellt` (nicht verworfen, nur nicht jetzt; zählt nicht als offen, mailt nicht, ändert verknüpfte öffentliche Einträge nicht)
+
 **Prioritäten:** `niedrig`, `mittel`, `hoch`, `kritisch`
 
 **Bug-Severities:** `low`, `medium`, `high`, `critical` (wird beim Erstellen automatisch in `priority` gemappt)

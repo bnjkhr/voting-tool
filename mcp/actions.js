@@ -4,6 +4,9 @@
 
 // Muss RESOLVED_STATUSES in api/index.js entsprechen (ein Test vergleicht).
 export const CLOSED_STATUSES = ['ist umgesetzt', 'wird nicht umgesetzt', 'gelöst', 'geschlossen'];
+// Zurückgestellt ist nicht erledigt, zählt aber auch nicht als offen (RL-021).
+export const DEFERRED_STATUS = 'zurückgestellt';
+const NOT_OPEN_STATUSES = [...CLOSED_STATUSES, DEFERRED_STATUS];
 
 const PRIORITY_ORDER = ['kritisch', 'hoch', 'mittel', 'niedrig'];
 
@@ -23,7 +26,7 @@ async function listBoard(api, board) {
   const suggestions = await api('GET', `/apps/${segment(board)}/suggestions`);
   if (!Array.isArray(suggestions)) throw new Error('Unerwartete Antwort statt einer Liste.');
   return suggestions
-    .filter((suggestion) => !CLOSED_STATUSES.includes(suggestion.status))
+    .filter((suggestion) => !NOT_OPEN_STATUSES.includes(suggestion.status))
     .map(({ id, ticketNumber, type, status, priority, title, labels }) => (
       { id, ticketNumber, board, type, status, priority, title, labels }
     ));

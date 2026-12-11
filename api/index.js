@@ -345,6 +345,9 @@ const TICKET_STATUSES = ['neu', 'offen', 'in Bearbeitung', 'im Test', 'wartend',
 const FEATURE_STATUSES = ['neu', 'wird geprüft', 'wird umgesetzt', 'im Test', 'ist umgesetzt', 'wird nicht umgesetzt'];
 const RESOLVED_STATUSES = ['ist umgesetzt', 'wird nicht umgesetzt', 'gelöst', 'geschlossen'];
 const RELEASE_STATUSES = ['geplant', 'in Arbeit', 'veröffentlicht'];
+// RL-021: nicht verworfen, nur nicht jetzt. Gibt es nur in privaten Workspaces,
+// zählt nicht als offen, mailt nicht und ändert öffentlich nichts.
+const DEFERRED_STATUS = 'zurückgestellt';
 
 function isLegacyTenantData(data = {}) {
   return getTenantId(data) === LEGACY_TENANT_ID;
@@ -923,9 +926,9 @@ async function loadPublicReleasesForApp(appId, tenantId, statusFilter) {
   };
 }
 
-function getValidStatusesForType(type) {
-  if (type === 'feature') return FEATURE_STATUSES;
-  return TICKET_STATUSES; // tickets and bugs share the same workflow
+function getValidStatusesForType(type, tenant = null) {
+  const statuses = type === 'feature' ? FEATURE_STATUSES : TICKET_STATUSES; // tickets and bugs share the same workflow
+  return tenant?.status === PRIVATE_TENANT_STATUS ? [...statuses, DEFERRED_STATUS] : statuses;
 }
 
 function mapStatusToLegacyTag(type, status) {
@@ -5100,7 +5103,7 @@ app.put('/api/admin/tenants/:tenantSlug/suggestions/:suggestionId/status', requi
     }
 
     const suggestionType = normalizeSuggestionType(suggestionData.type);
-    const validStatuses = getValidStatusesForType(suggestionType);
+    const validStatuses = getValidStatusesForType(suggestionType, req.adminTenant);
     const normalizedStatus = status ? status.toString().trim() : null;
     if (!normalizedStatus || !validStatuses.includes(normalizedStatus)) {
       return res.status(400).json({ error: `Ungültiger Status. Erlaubt: ${validStatuses.join(', ')}` });
@@ -5134,7 +5137,10 @@ app.put('/api/admin/tenants/:tenantSlug/suggestions/:suggestionId/status', requi
         tenantId: getTenantId(suggestionData),
       });
 
-      await notifyTenantSuggestionCreator(tenantSlug, suggestionId, suggestionData, 'tag_updated', `Neuer Status: ${normalizedStatus}`);
+      // Zurückstellen ist intern: keine Mail an Einreichende.
+      if (normalizedStatus !== DEFERRED_STATUS) {
+        await notifyTenantSuggestionCreator(tenantSlug, suggestionId, suggestionData, 'tag_updated', `Neuer Status: ${normalizedStatus}`);
+      }
     }
 
     res.json({
@@ -7951,7 +7957,7 @@ app.patch('/api/v1/suggestions/:suggestionId', requireApiKey(['suggestions:statu
 
     if (Object.prototype.hasOwnProperty.call(req.body, 'status')) {
       const status = (req.body.status || '').toString().trim();
-      const validStatuses = getValidStatusesForType(type);
+      const validStatuses = getValidStatusesForType(type, req.apiAuth.tenant);
       if (!validStatuses.includes(status)) {
         return res.status(400).json({ error: `Invalid status. Allowed: ${validStatuses.join(', ')}` });
       }

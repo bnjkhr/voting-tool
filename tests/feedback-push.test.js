@@ -21,6 +21,7 @@ const TARGETS = [
   ['neu', null, null],
   ['offen', null, null],
   ['wartend', null, null],
+  ['zurückgestellt', null, null],
   ['geschlossen', null, null],
   ['wird geprüft', null, null],
   ['wird nicht umgesetzt', null, null],
@@ -38,7 +39,8 @@ test('die Tabelle deckt jeden Status der API ab', () => {
   const source = fs.readFileSync(path.join(__dirname, '..', 'api', 'index.js'), 'utf8');
   const list = (name) => [...source.match(new RegExp(`^const ${name} = \\[([^\\]]*)\\];`, 'm'))[1]
     .matchAll(/'([^']*)'/g)].map(([, status]) => status);
-  const all = new Set([...list('TICKET_STATUSES'), ...list('FEATURE_STATUSES')]);
+  const deferred = source.match(/^const DEFERRED_STATUS = '([^']*)';/m)[1];
+  const all = new Set([...list('TICKET_STATUSES'), ...list('FEATURE_STATUSES'), deferred]);
 
   assert.deepEqual(TARGETS.map(([internal]) => internal).sort(), [...all].sort());
 });

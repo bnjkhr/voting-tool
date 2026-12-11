@@ -2663,3 +2663,87 @@ for (const [where, cardType, column] of [
     });
   }
 }
+
+// ---------------------------------------------------------------------------
+// RL-021: Zurückstellen (nur private Workspaces)
+// ---------------------------------------------------------------------------
+
+const DEFER_ACTION = (attributes) => attributes['data-action'] === 'defer-card';
+
+test('Privat: Menü bietet „Zurückstellen“, Klick stellt ohne Rückfrage zurück', async () => {
+  const board = await openConsole([entry('a', { userFingerprint: 'web:x' })], { workspace: 'private' });
+
+  assert.ok(board.cardMarkup('a').includes('>Zurückstellen</button>'));
+  board.element('boardColumns').fire('click', fakeEvent(board.find('boardColumns', DEFER_ACTION)));
+  await settle();
+
+  assert.deepEqual(board.calls.confirm, []);
+  assert.deepEqual(board.writes(), [{ method: 'PUT', url: statusPath('a'), body: { status: 'zurückgestellt' } }]);
+  assert.deepEqual(board.cardsIn('offen'), []);
+});
+
+test('Öffentlicher Workspace und viewer: kein „Zurückstellen“', async () => {
+  for (const options of [{ workspace: 'active' }, { workspace: 'private', role: 'viewer' }]) {
+    const board = await openConsole([entry('a')], options);
+    assert.equal(board.markup('boardColumns').includes('Zurückstellen'), false, JSON.stringify(options));
+  }
+});
+
+test('Zurückgestellte fehlen auf dem Board, der Link nennt die Anzahl je Board', async () => {
+  const board = await openConsole([
+    entry('a'),
+    entry('z1', { status: 'zurückgestellt' }),
+    entry('z2', { status: 'zurückgestellt', type: 'feature' }),
+    entry('z3', { status: 'zurückgestellt', appId: 'a2', app: { id: 'a2', name: 'iOS' } }),
+  ], { workspace: 'private' });
+
+  assert.deepEqual(board.cardsIn('offen'), ['a']);
+  assert.equal(board.element('boardDeferred').classList.contains('is-hidden'), false);
+  assert.equal(board.element('boardDeferredLink').textContent, '3 zurückgestellt ansehen');
+
+  board.app.boardFilters.appId = 'a1';
+  board.app.renderBoard();
+  assert.equal(board.element('boardDeferredLink').textContent, '2 zurückgestellt ansehen');
+});
+
+test('Ohne Zurückgestellte kein Link', async () => {
+  const board = await openConsole([entry('a')], { workspace: 'private' });
+
+  assert.equal(board.element('boardDeferred').classList.contains('is-hidden'), true);
+});
+
+test('Der Link öffnet „Einträge“ mit dem Filter „zurückgestellt“ und dem gewählten Board', async () => {
+  const board = await openConsole([
+    entry('a'),
+    entry('z1', { status: 'zurückgestellt', title: 'Später A' }),
+    entry('z2', { status: 'zurückgestellt', appId: 'a2', app: { id: 'a2', name: 'iOS' }, title: 'Später B' }),
+  ], { workspace: 'private' });
+  board.app.boardFilters.appId = 'a1';
+
+  board.element('boardDeferred').fire('click', fakeEvent(fakeTarget({ 'data-action': 'show-deferred' })));
+
+  assert.deepEqual({ ...board.app.filters }, { app: 'a1', type: '', status: 'zurückgestellt', approval: '', release: '' });
+  assert.equal(board.app.activeView, 'entries');
+  const list = board.element('suggestionsList').innerHTML;
+  assert.ok(list.includes('Später A'));
+  assert.equal(list.includes('Später B'), false);
+  // Zurückholen geht über das Status-Menü der Karte.
+  assert.ok(list.includes('<option value="offen"'));
+});
+
+test('„Fertig“-Karten bieten kein „Zurückstellen“', async () => {
+  const board = await openConsole([entry('g', { status: 'gelöst' })], { workspace: 'private' });
+
+  assert.equal(board.cardMarkup('g').includes('Zurückstellen'), false);
+});
+
+test('Die Anzahl im Link folgt dem Board, nicht dem Label', async () => {
+  const board = await openConsole([
+    entry('z1', { status: 'zurückgestellt', labels: ['Feedback'] }),
+    entry('z2', { status: 'zurückgestellt' }),
+  ], { workspace: 'private' });
+  board.app.boardFilters.label = 'Feedback';
+  board.app.renderBoard();
+
+  assert.equal(board.element('boardDeferredLink').textContent, '2 zurückgestellt ansehen');
+});
