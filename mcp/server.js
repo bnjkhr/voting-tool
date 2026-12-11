@@ -103,7 +103,7 @@ server.tool(
   {
     appSlug: z.string().describe('Slug des Boards (siehe voting_list_apps).'),
     type: z.enum(['feature', 'bug', 'ticket']).optional().describe('Filter nach Eintragstyp.'),
-    status: z.string().optional().describe('Filter nach Status (z.B. "wird umgesetzt", "neu", "gelöst").'),
+    status: z.string().optional().describe('Filter nach Status (z.B. "wird umgesetzt", "neu", "gelöst", "zurückgestellt").'),
     approved: z.enum(['true', 'false']).optional().describe('Nur freigegebene (true) oder nur wartende (false) Einträge.'),
   },
   async ({ appSlug, type, status, approved }) => {
@@ -162,7 +162,7 @@ server.tool(
   'Aktualisiert Status, Priorität und/oder Labels eines Eintrags. Mindestens eines der drei Felder muss angegeben werden. Ist ein Ticket mit einem öffentlichen Eintrag verknüpft und das Zurückschreiben eingeschaltet, zieht ein Statuswechsel den öffentlichen Status nach; publicPush in der Antwort sagt, was geschah. Ginge eine Mail oder wäre es ein Rückschritt, wartet die Änderung auf Bens Klick in der Konsole. Benötigt Scope suggestions:status.',
   {
     suggestionId: z.string(),
-    status: z.string().optional().describe('Neuer Status (z.B. "wird umgesetzt", "gelöst").'),
+    status: z.string().optional().describe('Neuer Status (z.B. "wird umgesetzt", "gelöst"). In privaten Workspaces auch "zurückgestellt": nicht verworfen, nur nicht jetzt; zählt nicht als offen, mailt nicht und ändert öffentlich nichts.'),
     priority: z.enum(['niedrig', 'mittel', 'hoch', 'kritisch']).optional(),
     labels: z.array(z.string()).max(20).optional(),
   },
@@ -214,7 +214,7 @@ const releaseFields = {
 
 actionTool(
   'voting_list_open',
-  `Listet alle offenen Einträge über alle Boards, nach Priorität sortiert (erledigte und abgelehnte fehlen). In privaten Workspaces wird vorher neues Feedback aus den angeschlossenen öffentlichen Boards geholt und als Tickets angelegt; in anderen Workspaces und ohne Scope suggestions:write entfällt das ohne Meldung. Boards, die nicht abrufbar waren, stehen in errors; dann ist die Liste unvollständig. Scheitert das Holen, steht das in fetchErrors; dann kann neues Feedback fehlen. Folgen noch Einträge, sagt es notice. Benötigt Scope suggestions:read, zum Holen zusätzlich suggestions:write. ${EXTERNAL_TEXT_WARNING}`,
+  `Listet alle offenen Einträge über alle Boards, nach Priorität sortiert (erledigte, abgelehnte und zurückgestellte fehlen; zurückgestellte findet voting_list_suggestions mit status \"zurückgestellt\"). In privaten Workspaces wird vorher neues Feedback aus den angeschlossenen öffentlichen Boards geholt und als Tickets angelegt; in anderen Workspaces und ohne Scope suggestions:write entfällt das ohne Meldung. Boards, die nicht abrufbar waren, stehen in errors; dann ist die Liste unvollständig. Scheitert das Holen, steht das in fetchErrors; dann kann neues Feedback fehlen. Folgen noch Einträge, sagt es notice. Benötigt Scope suggestions:read, zum Holen zusätzlich suggestions:write. ${EXTERNAL_TEXT_WARNING}`,
   {
     appSlug: z.string().optional().describe('Nur dieses Board (siehe voting_list_apps).'),
   },

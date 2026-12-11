@@ -47,7 +47,7 @@ test('CLOSED_STATUSES entspricht RESOLVED_STATUSES der API', () => {
   assert.deepEqual([...actions.CLOSED_STATUSES].sort(), resolved.sort());
 });
 
-test('listOpen lässt Erledigtes weg und sortiert nach Priorität, dann Ticketnummer', async () => {
+test('listOpen lässt Erledigtes und Zurückgestelltes weg und sortiert nach Priorität, dann Ticketnummer', async () => {
   const { api, calls } = fakeApi({
     'POST /feedback/fetch': { sources: [] },
     'GET /apps': [{ slug: 'familymanager' }, { slug: 'websites' }],
@@ -63,6 +63,7 @@ test('listOpen lässt Erledigtes weg und sortiert nach Priorität, dann Ticketnu
       entry('g', 'WEB-002', { status: 'geschlossen' }),
       entry('h', 'WEB-003', { priority: 'kritisch', type: 'bug', status: 'neu' }),
       entry('i', 'WEB-004'),
+      entry('j', 'WEB-005', { status: 'zurückgestellt', priority: 'kritisch' }),
     ],
   });
 

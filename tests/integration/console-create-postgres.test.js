@@ -126,4 +126,20 @@ suite('Anlegen im Board gegen Postgres', async (t) => {
     assert.deepEqual(answers.map((res) => res.status), [404, 400, 400, 403]);
     assert.deepEqual([await count(), await counter()], before);
   });
+
+  // RL-021: Migration 0013 lässt den Wert im CHECK-Constraint zu.
+  await t.test('zurückstellen und zurückholen', async () => {
+    const created = await create(INTERN, { title: 'Später' });
+    const setStatus = (status) => server.request(
+      `/api/admin/tenants/${SLUG[INTERN]}/suggestions/${created.body.id}/status`,
+      { method: 'PUT', headers: asOwner, body: { status } },
+    );
+    const stored = async () => (await query('select status from suggestions where id = $1', [created.body.id])).rows[0].status;
+
+    assert.equal((await setStatus('zurückgestellt')).status, 200);
+    assert.equal(await stored(), 'zurückgestellt');
+    assert.equal((await setStatus('offen')).status, 200);
+    assert.equal(await stored(), 'offen');
+    assert.equal(server.sentMails.length, 0);
+  });
 });
