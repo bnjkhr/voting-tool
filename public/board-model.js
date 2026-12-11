@@ -26,7 +26,10 @@
         fertig: ['ist umgesetzt'],
     };
 
-    const HIDDEN_STATUSES = ['geschlossen', 'wird nicht umgesetzt'];
+    // Nicht verworfen, nur nicht jetzt (RL-021): fehlt auf dem Board, die
+    // Konsole verlinkt die Einträge unter „Einträge“.
+    const DEFERRED_STATUS = 'zurückgestellt';
+    const HIDDEN_STATUSES = ['geschlossen', 'wird nicht umgesetzt', DEFERRED_STATUS];
     const PRIORITY_ORDER = ['kritisch', 'hoch', 'mittel', 'niedrig'];
     const DONE_LIMIT = 20;
 
@@ -100,6 +103,7 @@
         return {
             columns,
             pendingCount: matching.filter(item => !item.approved).length,
+            deferredCount: matching.filter(item => item.status === DEFERRED_STATUS).length,
             // Aus allen Einträgen, sonst schrumpft die Auswahl auf das gewählte Label.
             labels: [...new Set(items.flatMap(item => item.labels || []))]
                 .sort((a, b) => String(a).localeCompare(String(b), 'de')),
@@ -173,7 +177,7 @@
     }
 
     const api = {
-        COLUMNS, columnFor, statusFor, needsConfirm, buildBoard, publicLine, unapprovedSummary,
+        COLUMNS, DEFERRED_STATUS, columnFor, statusFor, needsConfirm, buildBoard, publicLine, unapprovedSummary,
         pendingLine, testAction, boardColorSlots,
     };
 

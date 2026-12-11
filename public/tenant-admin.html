@@ -1321,6 +1321,11 @@
             background: var(--surface-hover);
         }
 
+        .board-move-options .board-move-defer {
+            border-top: 1px solid var(--border-light);
+            border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+        }
+
         .board-move-options button[aria-pressed="true"] {
             background: var(--surface-hover);
             font-weight: 700;
@@ -1499,6 +1504,9 @@
                     <p id="feedbackResult" class="is-hidden" role="status"></p>
                 </div>
                 <p id="boardPending" class="board-pending is-hidden" role="status"></p>
+                <p id="boardDeferred" class="board-pending is-hidden">
+                    <button type="button" id="boardDeferredLink" class="board-text-link" data-action="show-deferred"></button>
+                </p>
                 <div id="boardSwitcher" class="board-switcher" role="group" aria-label="Spalte wählen"></div>
                 <div id="boardColumns" class="board-columns">
                     <div class="tenant-empty">Lade Einträge...</div>

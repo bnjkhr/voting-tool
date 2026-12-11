@@ -47,6 +47,16 @@ test('CLOSED_STATUSES entspricht RESOLVED_STATUSES der API', () => {
   assert.deepEqual([...actions.CLOSED_STATUSES].sort(), resolved.sort());
 });
 
+test('DEFERRED_STATUS ist in API, MCP, Board und Migration derselbe Wert', () => {
+  const read = (...parts) => fs.readFileSync(path.join(__dirname, '..', ...parts), 'utf8');
+  const constant = (source) => source.match(/const DEFERRED_STATUS = '([^']*)';/)?.[1];
+  const value = actions.DEFERRED_STATUS;
+
+  assert.equal(constant(read('api', 'index.js')), value);
+  assert.equal(constant(read('public', 'board-model.js')), value);
+  assert.ok(read('migrations', '0013_status_zurueckgestellt.sql').includes(`'${value}'`));
+});
+
 test('listOpen lässt Erledigtes und Zurückgestelltes weg und sortiert nach Priorität, dann Ticketnummer', async () => {
   const { api, calls } = fakeApi({
     'POST /feedback/fetch': { sources: [] },
