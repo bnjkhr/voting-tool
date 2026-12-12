@@ -634,6 +634,20 @@ h3 { font-size: 1.2rem; }
     .board-item { flex-wrap: nowrap; }
 }
 
+/* ---------- Sprungmarken: Ziel beginnt unter der schwebenden Leiste ---------- */
+#vorschau { scroll-margin-top: 64px; }
+@media (max-width: 860px) {
+    #funktionen, #api-ki, #preise { scroll-margin-top: 24px; }
+}
+
+/* ---------- Kontrastmodus: Schatten entfallen dort, also echte Kanten ---------- */
+@media (forced-colors: active) {
+    .btn-secondary, .eyebrow, .board-tab, .board-item, .vote-pill svg, .chip, .tag,
+    .release-card, .feature-card, .feature-icon, .step, .roadmap-card, .why-icon, .cap-icon,
+    .price-card, .faq-list, .cookie-banner, .nav.open .nav-menu { border: 1px solid; }
+    .board-tab.active { outline: 2px solid Highlight; }
+}
+
 /* ---------- Reduzierte Bewegung ---------- */
 /* Respektiert die System-Einstellung "Bewegung reduzieren": kein Smooth-
    Scroll, keine Transitions/Transforms. Rein optional, ändert das Design

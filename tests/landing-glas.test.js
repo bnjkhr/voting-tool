@@ -20,4 +20,14 @@ test('Landing nutzt dieselben Glaswerte wie das Board', () => {
     assert.equal(landing[name], board[name], name);
   }
   assert.equal(landing['--bg'], board['--background']);
+  assert.equal(landing['--secondary'], board['--text-secondary']);
+  assert.equal(landing['--muted'], board['--text-muted']);
+  assert.equal(landing['--accent'], 'var(--accent-strong)');
+});
+
+test('Landing bleibt ohne Glas lesbar', () => {
+  const css = read('landing.css');
+  assert.match(css, /\.nav \.nav-inner \{[^}]*\bbackground: var\(--glass\);[^}]*\bbackdrop-filter: var\(--glass-filter\);/);
+  assert.match(css, /@supports not \([^{]*backdrop-filter[^{]*\{\s*:root \{ --glass: var\(--glass-solid\); \}/);
+  assert.match(css, /prefers-reduced-transparency: reduce\) \{\s*:root \{\s*--glass: var\(--glass-solid\);\s*--glass-filter: none;\s*--backdrop: none;/);
 });
