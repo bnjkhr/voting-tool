@@ -101,8 +101,8 @@
         .todo-stack-head { display: flex; justify-content: space-between; align-items: center; gap: var(--spacing-sm); padding: var(--spacing-sm) var(--spacing-sm) var(--spacing); }
         .todo-stack-head span { color: var(--text-secondary); font-size: 0.82rem; }
         .todo-stack-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--spacing-sm); }
-        .todo-card { background: var(--surface); box-shadow: var(--card-shadow); border-radius: var(--radius-md); padding: var(--spacing-md); display: grid; gap: var(--spacing-sm); }
-        .todo-card h4 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+        .todo-card { background: var(--surface); box-shadow: var(--card-shadow); border-radius: var(--radius-md); padding: var(--spacing-md); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--spacing-sm); }
+        .todo-card h4 { margin: 0; font-size: 1rem; }
         .todo-card-actions { display: flex; gap: var(--spacing-sm); flex-wrap: wrap; }
         .todo-card-actions button { flex: 1 1 auto; min-height: 44px; }
         details.management-section > summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-family: var(--font-heading); font-weight: 700; font-size: 1rem; padding: var(--spacing-md) var(--spacing-lg); }
@@ -384,7 +384,6 @@
             line-height: 1.4;
             color: var(--text-secondary);
             background: var(--badge);
-            white-space: nowrap;
         }
 
         /* Die Farbe steht im Punkt, der Text bleibt dunkel und damit lesbar. */
@@ -443,7 +442,6 @@
             color: var(--text-primary);
             flex: 1 1 auto;
             min-width: 0;
-            overflow-wrap: anywhere;
         }
 
         /* Compact toolbar for status / priority / release */
