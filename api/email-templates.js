@@ -7,6 +7,7 @@
 // Browser lädt) — hält Mail-Deep-Links und SPA-Routing garantiert im Gleichlauf.
 const { buildUrlState } = require('../public/url-state');
 const { LEGACY_BOARD_BASE } = require('../lib/feedback-links');
+const { LATER_STATUS } = require('../lib/feedback-push');
 
 const BRAND = {
   primary: '#E06A3A',
@@ -59,13 +60,16 @@ function brandButton(url, label) {
     + `font-family:Arial,Helvetica,sans-serif;font-size:15px;">${label}</a>`;
 }
 
+const ROADLIGHT_FOOTER = `Roadlight · <a href="https://roadlight.pro" style="color:${BRAND.secondary};text-decoration:none;">roadlight.pro</a>`;
+
 // Umschließt den Body-HTML mit Header (Wortmarke), Karte und Footer.
-function wrapEmail({ heading, bodyHtml, footnote }) {
+// `brandName` und `footer` sind fertiges HTML.
+function wrapEmail({ heading, bodyHtml, footnote, brandName = 'Roadlight', footer = ROADLIGHT_FOOTER }) {
   return `
     <div style="background:${BRAND.bg};padding:24px 12px;font-family:Arial,Helvetica,sans-serif;">
       <div style="max-width:520px;margin:0 auto;background:${BRAND.surface};border:1px solid ${BRAND.border};border-radius:14px;overflow:hidden;">
         <div style="padding:18px 28px;border-bottom:1px solid ${BRAND.border};">
-          <span style="font-size:18px;font-weight:bold;color:${BRAND.text};">Roadlight</span>
+          <span style="font-size:18px;font-weight:bold;color:${BRAND.text};">${brandName}</span>
         </div>
         <div style="padding:28px;color:${BRAND.text};font-size:15px;line-height:1.6;">
           <h2 style="margin:0 0 14px;font-size:20px;color:${BRAND.text};">${heading}</h2>
@@ -73,7 +77,7 @@ function wrapEmail({ heading, bodyHtml, footnote }) {
           ${footnote ? `<p style="color:${BRAND.secondary};font-size:13px;margin-top:22px;">${footnote}</p>` : ''}
         </div>
         <div style="padding:16px 28px;border-top:1px solid ${BRAND.border};color:${BRAND.muted};font-size:12px;">
-          Roadlight · <a href="https://roadlight.pro" style="color:${BRAND.secondary};text-decoration:none;">roadlight.pro</a>
+          ${footer}
         </div>
       </div>
     </div>`;
@@ -87,15 +91,57 @@ function legacySenderAddress() {
   return (process.env.LEGACY_EMAIL_FROM || '').trim() || null;
 }
 
+function legacyEntryUrl(entryId) {
+  return `${LEGACY_BOARD_BASE}/#suggestion-${htmlEscape(entryId)}`;
+}
+
+// Workspaces, in denen Ben selbst schreibt (TheraBoard, Roadlight). Alle
+// anderen gehören Kunden: Deren Mails dürfen nicht von Ben unterschrieben sein.
+const PERSONAL_TENANT_IDS = ['roadlight-feedback'];
+
+// Mail zum Status „später“ (RL-024, Text von Ben freigegeben am 11.12.2026).
+// `personal`: Ich-Form mit Bens Namen. `legacy`: altes Board, ohne Roadlight.
+function buildLaterMail({ title, appName, entryType, entryUrl, personal = false, legacy = false }) {
+  const feature = entryType === 'feature';
+  const thanks = feature ? 'deinen Vorschlag' : 'deine Meldung';
+  const verdict = feature ? 'Die Idee ist gut, sie' : 'Sie';
+  const paragraphs = [
+    `Danke für ${thanks} „${htmlEscape(title)}“ für ${htmlEscape(appName)}.`,
+    personal
+      ? `${verdict} steht aber gerade nicht in meinem Plan. Ich habe sie deshalb auf „Später“ gesetzt. Verloren geht sie damit nicht.`
+      : `${verdict} steht aber gerade nicht im Plan und ist deshalb auf „Später“ gesetzt. Verloren geht sie damit nicht.`,
+    personal
+      ? 'Wenn sich das ändert, melde ich mich bei dir.'
+      : 'Wenn sich das ändert, bekommst du eine Nachricht.',
+    ...(personal ? ['Ben'] : []),
+  ];
+  return {
+    subject: `${feature ? 'Dein Vorschlag' : 'Deine Meldung'} „${title}“ – später`,
+    html: wrapEmail({
+      heading: feature ? 'Gute Idee, aber gerade nicht im Plan' : 'Gerade nicht im Plan',
+      bodyHtml: `
+          ${paragraphs.map((text) => `<p style="margin:0 0 12px;">${text}</p>`).join('\n          ')}
+          <p style="margin:20px 0 0;">${brandButton(entryUrl, 'Eintrag ansehen')}</p>`,
+      footnote: 'Du erhältst diese E-Mail, weil du Benachrichtigungen für diesen Eintrag aktiviert hast.',
+      ...(legacy ? { brandName: htmlEscape(appName), footer: htmlEscape(appName) } : {}),
+    }),
+  };
+}
+
 // Statusmail zum alten Board: Markup, Betreff, Anrede und Farben wörtlich wie
 // sendUserNotificationEmail im alten Stand (legacy-stable), nur maskiert und mit
 // festem Link aufs alte Board.
 function buildLegacyStatusMail({ entryId, title, appName, entryType, status }) {
+  if (status === LATER_STATUS) {
+    return buildLaterMail({
+      title, appName, entryType, entryUrl: legacyEntryUrl(entryId), personal: true, legacy: true,
+    });
+  }
   const entryLabel = ENTRY_LABELS[entryType] || 'Eintrag';
   const statusText = 'Status aktualisiert';
   const statusColor = '#6366f1';
   const comment = `Neuer Status: ${status}`;
-  const suggestionUrl = `${LEGACY_BOARD_BASE}/#suggestion-${htmlEscape(entryId)}`;
+  const suggestionUrl = legacyEntryUrl(entryId);
   return {
     subject: `Ihr ${entryLabel} "${title}" - ${statusText}`,
     html: `
@@ -120,7 +166,12 @@ function buildLegacyStatusMail({ entryId, title, appName, entryType, status }) {
 
 // Statusmail zu einem Eintrag auf einem Roadlight-Board, gleich der Mail, die
 // die Statusroute des Workspaces über sendUserNotificationEmail verschickt.
-function buildTenantStatusMail({ title, appName, entryType, status, entryUrl }) {
+function buildTenantStatusMail({ title, appName, entryType, status, entryUrl, tenantId }) {
+  if (status === LATER_STATUS) {
+    return buildLaterMail({
+      title, appName, entryType, entryUrl, personal: PERSONAL_TENANT_IDS.includes(tenantId),
+    });
+  }
   const entryLabel = ENTRY_LABELS[entryType] || 'Eintrag';
   const statusText = 'Status aktualisiert';
   const comment = `Neuer Status: ${status}`;

@@ -57,6 +57,19 @@ test('DEFERRED_STATUS ist in API, MCP, Board und Migration derselbe Wert', () =>
   assert.ok(read('migrations', '0013_status_zurueckgestellt.sql').includes(`'${value}'`));
 });
 
+test('LATER_STATUS ist überall derselbe Wert', () => {
+  const read = (...parts) => fs.readFileSync(path.join(__dirname, '..', ...parts), 'utf8');
+  const value = actions.LATER_STATUS;
+  for (const file of [['lib', 'feedback-push.js'], ['public', 'board-model.js']]) {
+    assert.equal(read(...file).match(/const LATER_STATUS = '([^']*)';/)?.[1], value, file.join('/'));
+  }
+  assert.ok(read('public', 'admin.js').includes(`static LATER_STATUS = '${value}';`));
+  assert.equal(read('public', 'script.js').split(`'${value}':`).length - 1, 2, 'Badge und Filter');
+  assert.ok(read('migrations', '0014_status_spaeter.sql').includes(`'${value}'`));
+  // Nicht erledigt: abstimmbar, nicht ausgegraut.
+  assert.equal(actions.CLOSED_STATUSES.includes(value), false);
+});
+
 test('listOpen lässt Erledigtes und Zurückgestelltes weg und sortiert nach Priorität, dann Ticketnummer', async () => {
   const { api, calls } = fakeApi({
     'POST /feedback/fetch': { sources: [] },

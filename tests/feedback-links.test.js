@@ -39,6 +39,7 @@ for (const [publicStatus, start] of [
   ['wird umgesetzt', 'in Bearbeitung'],
   ['im Test', 'im Test'],
   ['wartend', 'wartend'],
+  ['später', 'zurückgestellt'],
   ['xyz', 'neu'],
   [undefined, 'neu'],
   ['toString', 'neu'],

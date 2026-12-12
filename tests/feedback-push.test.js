@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { functionBody } = require('./source-slice');
 const {
-  TEST_STATUS, PUSH_MESSAGES, targetFor, isBackward, decidePush, legacyStatus,
+  TEST_STATUS, LATER_STATUS, PUSH_MESSAGES, targetFor, isBackward, decidePush, legacyStatus,
   legacyMailAddress, legacyMailRecipient, workspaceMailAddress, workspaceMailRecipient,
 } = require('../lib/feedback-push');
 
@@ -21,7 +21,8 @@ const TARGETS = [
   ['neu', null, null],
   ['offen', null, null],
   ['wartend', null, null],
-  ['zurückgestellt', null, null],
+  ['zurückgestellt', 'später', 'später'],
+  ['später', null, null],
   ['geschlossen', null, null],
   ['wird geprüft', null, null],
   ['wird nicht umgesetzt', null, null],
@@ -40,9 +41,45 @@ test('die Tabelle deckt jeden Status der API ab', () => {
   const list = (name) => [...source.match(new RegExp(`^const ${name} = \\[([^\\]]*)\\];`, 'm'))[1]
     .matchAll(/'([^']*)'/g)].map(([, status]) => status);
   const deferred = source.match(/^const DEFERRED_STATUS = '([^']*)';/m)[1];
-  const all = new Set([...list('TICKET_STATUSES'), ...list('FEATURE_STATUSES'), deferred]);
+  const all = new Set([
+    ...list('TICKET_STATUSES'), ...list('FEATURE_STATUSES'), deferred, LATER_STATUS,
+  ]);
 
   assert.deepEqual(TARGETS.map(([internal]) => internal).sort(), [...all].sort());
+});
+
+// RL-024: Zurückholen. Nur wenn öffentlich „später“ steht.
+for (const [internal, ticket, feature] of [
+  ['neu', 'offen', 'wird geprüft'],
+  ['offen', 'offen', 'wird geprüft'],
+  ['wird geprüft', 'offen', 'wird geprüft'],
+  ['wartend', 'offen', 'wird geprüft'],
+  ['im Test', 'in Bearbeitung', 'wird umgesetzt'],
+  ['in Bearbeitung', 'in Bearbeitung', 'wird umgesetzt'],
+  ['gelöst', 'gelöst', 'ist umgesetzt'],
+  ['zurückgestellt', 'später', 'später'],
+  ['geschlossen', null, null],
+]) {
+  test(`öffentlich „später“, intern „${internal}“`, () => {
+    const publicStatus = LATER_STATUS;
+    assert.equal(targetFor(internal, 'ticket', { publicStatus }), ticket);
+    assert.equal(targetFor(internal, 'bug', { publicStatus }), ticket);
+    assert.equal(targetFor(internal, 'feature', { publicStatus }), feature);
+  });
+}
+
+test('Zurückstellen und Zurückholen: kein Rückschritt, Mail wartet auf den Klick', () => {
+  const run = (internalStatus, status, mail = false) => decidePush({
+    internalStatus, entry: { type: 'feature', status }, mail,
+  });
+  assert.deepEqual(run('zurückgestellt', 'wird geprüft'), { action: 'write', target: 'später' });
+  assert.deepEqual(run('zurückgestellt', 'wird geprüft', true), { action: 'wait', target: 'später', reason: 'mail' });
+  assert.deepEqual(run('zurückgestellt', 'später', true), { action: 'none', target: 'später' });
+  assert.deepEqual(run('wird geprüft', 'später'), { action: 'write', target: 'wird geprüft' });
+  assert.deepEqual(run('wird geprüft', 'später', true), { action: 'wait', target: 'wird geprüft', reason: 'mail' });
+  // Erledigtes springt nicht still auf „später“.
+  assert.deepEqual(run('zurückgestellt', 'ist umgesetzt'), { action: 'wait', target: 'später', reason: 'backward' });
+  assert.equal(isBackward('wird umgesetzt', 'später', 'feature'), true);
 });
 
 test('„im Test“ nur auf Wunsch', () => {

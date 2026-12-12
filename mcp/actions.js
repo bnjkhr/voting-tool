@@ -6,7 +6,9 @@
 export const CLOSED_STATUSES = ['ist umgesetzt', 'wird nicht umgesetzt', 'gelöst', 'geschlossen'];
 // Zurückgestellt ist nicht erledigt, zählt aber auch nicht als offen (RL-021).
 export const DEFERRED_STATUS = 'zurückgestellt';
-const NOT_OPEN_STATUSES = [...CLOSED_STATUSES, DEFERRED_STATUS];
+// Dasselbe in öffentlichen Workspaces (RL-024).
+export const LATER_STATUS = 'später';
+const NOT_OPEN_STATUSES = [...CLOSED_STATUSES, DEFERRED_STATUS, LATER_STATUS];
 
 const PRIORITY_ORDER = ['kritisch', 'hoch', 'mittel', 'niedrig'];
 

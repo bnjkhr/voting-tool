@@ -812,8 +812,8 @@ test('Menü bietet nur erlaubte Spalten außer der aktuellen', async () => {
   ]);
 
   assert.ok(board.cardMarkup('t').includes('Verschieben nach'));
-  assert.deepEqual(board.moveTargets('t'), ['offen', 'test', 'wartet', 'fertig']);
-  assert.deepEqual(board.moveTargets('f'), ['arbeit', 'test', 'fertig']);
+  assert.deepEqual(board.moveTargets('t'), ['offen', 'test', 'wartet', 'fertig', 'zurueck']);
+  assert.deepEqual(board.moveTargets('f'), ['arbeit', 'test', 'fertig', 'zurueck']);
 });
 
 test('Klick im Menü verschiebt die Karte', async () => {
@@ -2688,12 +2688,27 @@ test('Privat: „Zurückgestellt“ steht rechts neben „Fertig“, mit Zähler
   assert.equal(board.columnMarkup('zurueck').includes('new-open'), false);
 });
 
-test('Öffentlicher Workspace: keine Spalte und kein Ziel „Zurückgestellt“', async () => {
-  const board = await openConsole([entry('a')], { workspace: 'active' });
+test('Öffentlicher Workspace: Die Spalte heißt „Später“ und setzt „später“ (RL-024)', async () => {
+  const board = await openConsole([entry('a'), entry('s', { status: 'später' })], { workspace: 'active' });
 
-  assert.deepEqual(columnKeys(board), ['offen', 'arbeit', 'test', 'wartet', 'fertig']);
+  assert.deepEqual(columnKeys(board), ['offen', 'arbeit', 'test', 'wartet', 'fertig', 'zurueck']);
+  assert.match(board.columnMarkup('zurueck'), /<span>Später<\/span>/);
   assert.equal(board.markup('boardSwitcher').includes('Zurückgestellt'), false);
-  assert.equal(board.moveTargets('a').includes('zurueck'), false);
+  assert.deepEqual(board.cardsIn('zurueck'), ['s']);
+  board.pressMove('a', 'zurueck');
+  await settle();
+
+  assert.deepEqual(board.writes(), [{ method: 'PUT', url: statusPath('a'), body: { status: 'später' } }]);
+});
+
+test('Öffentlich „Später“ kann mailen: Rückfrage', async () => {
+  const board = await openConsole([entry('a', { userFingerprint: 'web:x' })],
+    { workspace: 'active', confirmAnswer: false });
+  board.pressMove('a', 'zurueck');
+  await settle();
+
+  assert.match(board.calls.confirm[0], /E-Mail/);
+  assert.deepEqual(board.writes(), []);
 });
 
 test('viewer: kein „Verschieben nach“, auch nicht nach „Zurückgestellt“', async () => {
@@ -2764,6 +2779,6 @@ test('Wartet eine öffentliche Änderung, fragt Zurückstellen nach', async () =
   board.pressMove('a', 'zurueck');
   await settle();
 
-  assert.deepEqual(board.calls.confirm, ['Die wartende öffentliche Änderung verfällt dabei. Trotzdem zurückstellen?']);
+  assert.deepEqual(board.calls.confirm, ['Die wartende öffentliche Änderung wird dabei ersetzt. Trotzdem zurückstellen?']);
   assert.equal(board.writes().some(({ url }) => url === statusPath('a')), false);
 });

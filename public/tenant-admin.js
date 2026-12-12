@@ -819,10 +819,13 @@ class TenantAdminApp {
         return this.settings?.tenant?.status === 'private';
     }
 
-    // „Zurückgestellt“ gibt es nur in privaten Workspaces (RL-022).
+    // Letzte Spalte: privat „Zurückgestellt“, öffentlich „Später“.
     boardColumns() {
-        return window.BoardModel.COLUMNS
-            .filter(({ key }) => key !== window.BoardModel.DEFERRED_COLUMN || this.isPrivateWorkspace());
+        return window.BoardModel.columnsFor(this.isPrivateWorkspace());
+    }
+
+    boardStatusFor(columnKey, type) {
+        return window.BoardModel.statusFor(columnKey, type, { isPrivate: this.isPrivateWorkspace() });
     }
 
     openComposer(column) {
@@ -1361,16 +1364,16 @@ ${this.escapeHtml(draft[field])}</textarea>
     }
 
     // Nur Einträge, die auf dem Board stehen: Nicht freigegebene würde der
-    // Statuswechsel nebenbei freigeben. Zurückgestellt wird nur in privaten
-    // Workspaces und nur, was noch nicht erledigt ist.
+    // Statuswechsel nebenbei freigeben. Zurückgestellt wird nur, was noch
+    // nicht erledigt ist.
     canMoveTo(item, columnKey) {
         const current = window.BoardModel.columnFor(item);
         const deferring = columnKey === window.BoardModel.DEFERRED_COLUMN;
         return this.canManageWorkspace()
             && current !== null
             && current !== columnKey
-            && window.BoardModel.statusFor(columnKey, item.type) !== null
-            && (!deferring || (this.isPrivateWorkspace() && current !== 'fertig'));
+            && this.boardStatusFor(columnKey, item.type) !== null
+            && !(deferring && current === 'fertig');
     }
 
     async moveCard(suggestionId, columnKey) {
@@ -1382,7 +1385,7 @@ ${this.escapeHtml(draft[field])}</textarea>
         this.movingCards.add(suggestionId);
         try {
             if (!this.confirmMove(item, columnKey)) return;
-            await this.updateStatus(suggestionId, window.BoardModel.statusFor(columnKey, item.type));
+            await this.updateStatus(suggestionId, this.boardStatusFor(columnKey, item.type));
         } finally {
             this.movingCards.delete(suggestionId);
             // Zeichnet aus den geladenen Einträgen: Schlug das Speichern fehl,
@@ -1392,12 +1395,12 @@ ${this.escapeHtml(draft[field])}</textarea>
         }
     }
 
-    // Zurückstellen mailt nie (Server). Gefragt wird dann nur, wenn dabei eine
-    // wartende öffentliche Änderung verfällt.
+    // Privates Zurückstellen mailt nie (Server). Gefragt wird dann nur, wenn eine
+    // wartende öffentliche Änderung ersetzt wird. Öffentlich „Später“ kann mailen.
     confirmMove(item, columnKey) {
-        if (columnKey === window.BoardModel.DEFERRED_COLUMN) {
+        if (columnKey === window.BoardModel.DEFERRED_COLUMN && this.isPrivateWorkspace()) {
             return !this.feedbackLink(item.id)?.pendingStatus
-                || confirm('Die wartende öffentliche Änderung verfällt dabei. Trotzdem zurückstellen?');
+                || confirm('Die wartende öffentliche Änderung wird dabei ersetzt. Trotzdem zurückstellen?');
         }
         return !window.BoardModel.needsConfirm(item)
             || confirm('Dieser Wechsel kann eine E-Mail an die einreichende Person schicken. Trotzdem verschieben?');
@@ -1970,7 +1973,7 @@ ${this.escapeHtml(draft[field])}</textarea>
         const canManage = this.canManageWorkspace();
         const statuses = [
             ...(item.type === 'feature' ? TenantAdminApp.FEATURE_STATUSES : TenantAdminApp.TICKET_STATUSES),
-            ...(this.isPrivateWorkspace() ? [window.BoardModel.DEFERRED_STATUS] : []),
+            window.BoardModel.deferredStatusFor(this.isPrivateWorkspace()),
         ];
         const typeLabel = item.type === 'bug' ? 'Bug' : item.type === 'ticket' ? 'Ticket' : 'Feature';
         const approvalBadge = item.approved

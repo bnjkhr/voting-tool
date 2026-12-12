@@ -82,7 +82,7 @@ const billing = require('../lib/billing');
 const planLimits = require('../lib/plan-limits');
 const feedbackLinks = require('../lib/feedback-links');
 const {
-  PUSH_MESSAGES, TEST_STATUS, targetFor, decidePush, legacyStatus,
+  PUSH_MESSAGES, TEST_STATUS, LATER_STATUS, targetFor, decidePush, legacyStatus,
   needsUserSettings, legacyMailAddress, workspaceMailAddress,
 } = require('../lib/feedback-push');
 const { legacySenderAddress, buildLegacyStatusMail, buildTenantStatusMail } = require('./email-templates');
@@ -346,8 +346,11 @@ const FEATURE_STATUSES = ['neu', 'wird geprüft', 'wird umgesetzt', 'im Test', '
 const RESOLVED_STATUSES = ['ist umgesetzt', 'wird nicht umgesetzt', 'gelöst', 'geschlossen'];
 const RELEASE_STATUSES = ['geplant', 'in Arbeit', 'veröffentlicht'];
 // RL-021: nicht verworfen, nur nicht jetzt. Gibt es nur in privaten Workspaces,
-// zählt nicht als offen, mailt nicht und ändert öffentlich nichts.
+// zählt nicht als offen und mailt nicht. Verknüpfte öffentliche Einträge gehen
+// auf „später“ (lib/feedback-push.js).
 const DEFERRED_STATUS = 'zurückgestellt';
+// Öffentliches Gegenstück ist LATER_STATUS, überall außer in privaten
+// Workspaces. Nicht erledigt: bleibt sichtbar und abstimmbar, der Wechsel mailt.
 
 function isLegacyTenantData(data = {}) {
   return getTenantId(data) === LEGACY_TENANT_ID;
@@ -928,7 +931,7 @@ async function loadPublicReleasesForApp(appId, tenantId, statusFilter) {
 
 function getValidStatusesForType(type, tenant = null) {
   const statuses = type === 'feature' ? FEATURE_STATUSES : TICKET_STATUSES; // tickets and bugs share the same workflow
-  return tenant?.status === PRIVATE_TENANT_STATUS ? [...statuses, DEFERRED_STATUS] : statuses;
+  return [...statuses, tenant?.status === PRIVATE_TENANT_STATUS ? DEFERRED_STATUS : LATER_STATUS];
 }
 
 function mapStatusToLegacyTag(type, status) {
@@ -1194,7 +1197,7 @@ async function sendAdminCommentNotificationEmail(suggestionId, suggestionTitle, 
 }
 
 // Helper function to send user notification email
-async function sendUserNotificationEmail(userEmail, suggestionId, title, status, comment, appName, entryType = 'feature', entryUrl = null) {
+async function sendUserNotificationEmail(userEmail, suggestionId, title, status, comment, appName, entryType = 'feature', entryUrl = null, mail = null) {
   if (!process.env.RESEND_API_KEY) {
     console.warn('Email not configured - RESEND_API_KEY missing');
     return;
@@ -1226,8 +1229,8 @@ async function sendUserNotificationEmail(userEmail, suggestionId, title, status,
     const { data, error } = await resend.emails.send({
       from: senderAddress(),
       to: userEmail,
-      subject: `Dein ${entryLabel} "${title}" – ${statusText}`,
-      html: wrapEmail({
+      subject: mail?.subject ?? `Dein ${entryLabel} "${title}" – ${statusText}`,
+      html: mail?.html ?? wrapEmail({
         heading: `Update zu deinem ${entryLabel}`,
         bodyHtml: `
           <p style="margin:0 0 12px;font-weight:bold;color:#E06A3A;">${statusText}</p>
@@ -5139,7 +5142,7 @@ app.put('/api/admin/tenants/:tenantSlug/suggestions/:suggestionId/status', requi
 
       // Zurückstellen ist intern: keine Mail an Einreichende.
       if (normalizedStatus !== DEFERRED_STATUS) {
-        await notifyTenantSuggestionCreator(tenantSlug, suggestionId, suggestionData, 'tag_updated', `Neuer Status: ${normalizedStatus}`);
+        await notifyTenantSuggestionCreator(tenantSlug, suggestionId, suggestionData, 'tag_updated', `Neuer Status: ${normalizedStatus}`, normalizedStatus);
       }
     }
 
@@ -6733,7 +6736,8 @@ app.put('/api/user/notification-settings', rateLimit(60000, 10), async (req, res
 });
 
 // Send notification to suggestion creator (helper function for admin actions)
-async function notifySuggestionCreator(suggestionId, status, comment = null) {
+// `newStatus`: der neue Eintragsstatus, falls er einen eigenen Mailtext hat.
+async function notifySuggestionCreator(suggestionId, status, comment = null, newStatus = null) {
   try {
     // Get suggestion details
     const suggestionDoc = await db.collection('suggestions').doc(suggestionId).get();
@@ -6747,6 +6751,9 @@ async function notifySuggestionCreator(suggestionId, status, comment = null) {
     const appDoc = await db.collection('apps').doc(suggestion.appId).get();
     const appName = appDoc.exists ? appDoc.data().name : 'Unbekannte App';
     const entryType = normalizeSuggestionType(suggestion.type);
+    const mail = newStatus === LATER_STATUS
+      ? buildLegacyStatusMail({ entryId: suggestionId, title: suggestion.title, appName, entryType, status: newStatus })
+      : null;
 
     // Primary flow: per-entry notification settings.
     // When notificationEnabled is true, this entry uses per-entry notifications
@@ -6760,7 +6767,9 @@ async function notifySuggestionCreator(suggestionId, status, comment = null) {
           status,
           comment,
           appName,
-          entryType
+          entryType,
+          null,
+          mail
         );
       }
       return;
@@ -6782,7 +6791,9 @@ async function notifySuggestionCreator(suggestionId, status, comment = null) {
         status,
         comment,
         appName,
-        entryType
+        entryType,
+        null,
+        mail
       );
     }
   } catch (error) {
@@ -6799,7 +6810,7 @@ async function notifySuggestionCreator(suggestionId, status, comment = null) {
 // Wirft nie: Fehler werden intern geloggt (wie notifySuggestionCreator), damit
 // ein Mail-Fehler die auslösende Admin-Aktion nicht in einen 500 kippt. Die
 // Call-Sites brauchen daher kein eigenes try/catch.
-async function notifyTenantSuggestionCreator(tenantSlug, suggestionId, suggestionData, status, comment = null) {
+async function notifyTenantSuggestionCreator(tenantSlug, suggestionId, suggestionData, status, comment = null, newStatus = null) {
   try {
     if (!suggestionData || !suggestionData.notificationEnabled || !isValidEmail(suggestionData.notificationEmail)) {
       return;
@@ -6823,6 +6834,12 @@ async function notifyTenantSuggestionCreator(tenantSlug, suggestionId, suggestio
     }
 
     const entryUrl = tenantBoardEntryUrl(process.env.BASE_URL, tenantSlug, appSlug, suggestionId);
+    const entryType = normalizeSuggestionType(suggestionData.type);
+    const mail = newStatus === LATER_STATUS
+      ? buildTenantStatusMail({
+        title: suggestionData.title, appName, entryType, status: newStatus, entryUrl, tenantId: getTenantId(suggestionData),
+      })
+      : null;
     await sendUserNotificationEmail(
       suggestionData.notificationEmail.trim(),
       suggestionId,
@@ -6830,8 +6847,9 @@ async function notifyTenantSuggestionCreator(tenantSlug, suggestionId, suggestio
       status,
       comment,
       appName,
-      normalizeSuggestionType(suggestionData.type),
-      entryUrl
+      entryType,
+      entryUrl,
+      mail
     );
   } catch (error) {
     console.error('Error notifying tenant suggestion creator:', error);
@@ -6890,7 +6908,7 @@ app.put('/api/admin/suggestions/:suggestionId/status', requireAdminAuth, async (
       });
 
       try {
-        await notifySuggestionCreator(suggestionId, 'tag_updated', `Neuer Status: ${normalizedStatus}`);
+        await notifySuggestionCreator(suggestionId, 'tag_updated', `Neuer Status: ${normalizedStatus}`, normalizedStatus);
       } catch (notificationError) {
         console.error('Error sending status notification:', notificationError);
       }
@@ -8895,6 +8913,7 @@ async function sendPushMail(source, entry, status) {
     entryType: entry.type,
     status,
     entryUrl: entry.entryUrl,
+    tenantId: entry.tenantId,
   });
   const { error } = await new Resend(process.env.RESEND_API_KEY).emails.send({
     from, to: entry.recipient, subject, html,
@@ -9095,7 +9114,10 @@ async function pushAfterStatusChange(tenant, suggestionId, status) {
     if (!link?.pushEnabled) return { result: 'none' };
     // Die wartende Änderung spiegelt immer den aktuellen internen Stand; ein
     // überholter Aufruf (`ifTicketStatus`) setzt nichts.
-    const target = targetFor(status, link.publicType);
+    // Beim Zurückholen zählt, ob öffentlich „später“ steht. Der gespeicherte
+    // Stand kann veraltet sein, deshalb hier immer annehmen: Der Lauf liest
+    // frisch und verwirft das Ziel, wenn es nicht stimmt.
+    const target = targetFor(status, link.publicType, { publicStatus: LATER_STATUS });
     const pending = await repos.feedback.setPending({
       tenantId: tenant.id, suggestionId, status: target, reason: 'busy', ifTicketStatus: status,
     });

@@ -1,6 +1,8 @@
 class AdminApp {
     static FEATURE_STATUSES = ['neu', 'wird geprüft', 'wird umgesetzt', 'im Test', 'ist umgesetzt', 'wird nicht umgesetzt'];
     static TICKET_STATUSES = ['neu', 'offen', 'in Bearbeitung', 'im Test', 'wartend', 'gelöst', 'geschlossen'];
+    // Zurückgestellt, nicht abgelehnt; für alle Typen (RL-024).
+    static LATER_STATUS = 'später';
     static PRIORITIES = ['niedrig', 'mittel', 'hoch', 'kritisch'];
     static RESOLVED_STATUSES = ['ist umgesetzt', 'wird nicht umgesetzt', 'gelöst', 'geschlossen'];
 
@@ -300,7 +302,10 @@ class AdminApp {
             ).join('');
 
             // Status options for this type
-            const statuses = suggestionType === 'feature' ? AdminApp.FEATURE_STATUSES : AdminApp.TICKET_STATUSES;
+            const statuses = [
+                ...(suggestionType === 'feature' ? AdminApp.FEATURE_STATUSES : AdminApp.TICKET_STATUSES),
+                AdminApp.LATER_STATUS,
+            ];
 
             // Priority color
             const priorityColors = { niedrig: '#3b82f6', mittel: '#f59e0b', hoch: '#f97316', kritisch: '#ef4444' };
