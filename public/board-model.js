@@ -177,12 +177,14 @@
         };
     }
 
-    // Tickets, deren öffentliche Änderung auf den Klick des Owners wartet, in
-    // der Reihenfolge der Spalten. Auch solche, die keine Spalte zeigt.
+    // Tickets, deren öffentliche Änderung den Owner braucht, in der Reihenfolge
+    // der Spalten: was auf seinen Klick wartet und was beim Senden schiefging.
+    // Auch solche, die keine Spalte zeigt.
     function waitingApprovals(items, links, { isOwner = false } = {}) {
+        if (!isOwner) return [];
         const byId = new Map(links.map(link => [link.suggestionId, link]));
         return items
-            .filter(item => pendingLine(byId.get(item.id), { isOwner })?.action)
+            .filter(item => pendingLine(byId.get(item.id), { isOwner }))
             .sort(compareCards);
     }
 

@@ -28,6 +28,8 @@ class TenantAdminApp {
         this.linkTarget = null;
         // Karten, deren öffentliche Aktion gerade läuft.
         this.publishingCards = new Set();
+        // Zeilen des Bündels seit dem Öffnen: Ticket-ID → Meldung, sobald erledigt.
+        this.approvalRows = new Map();
         // Offene Anlege-Karte (höchstens eine) samt ihrer Eingaben.
         this.composer = null;
         this.activeView = '';
@@ -85,7 +87,10 @@ class TenantAdminApp {
     }
 
     bindEvents() {
-        document.getElementById('refreshBtn').addEventListener('click', () => this.loadData());
+        document.getElementById('refreshBtn').addEventListener('click', () => {
+            this.approvalRows.clear();
+            this.loadData();
+        });
         document.getElementById('logoutBtn').addEventListener('click', () => window.adminAuth.logout());
         document.getElementById('appFilter').addEventListener('change', () => this.applyFilters());
         document.getElementById('typeFilter').addEventListener('change', () => this.applyFilters());
@@ -231,7 +236,10 @@ class TenantAdminApp {
             history.replaceState(null, '', `#${target}`);
         }
 
+        document.getElementById('boardFilters').classList.toggle('is-hidden', target !== 'board');
+
         const opened = target !== this.activeView;
+        if (opened) this.approvalRows.clear();
         this.activeView = target;
         if (opened && target === 'board' && this.sessionReady) this.loadFeedback();
     }
@@ -747,8 +755,9 @@ class TenantAdminApp {
         const publicActions = event => {
             // Der zweite Klick eines Doppelklicks träfe womöglich schon den
             // neuen Knopf, den die Antwort an dieselbe Stelle gesetzt hat.
+            if (event.detail > 1) return;
             const publish = event.target.closest('[data-action="publish-card"]');
-            if (publish && !(event.detail > 1)) this.publishCard(publish.dataset.id);
+            if (publish) this.publishCard(publish.dataset.id);
             const discard = event.target.closest('[data-action="discard-card"]');
             if (discard) this.discardCard(discard.dataset.id);
             const test = event.target.closest('[data-action="test-card"]');
@@ -1274,7 +1283,9 @@ ${this.escapeHtml(draft[field])}</textarea>
             const result = await response.json();
             if (!response.ok) throw new Error(result.error || 'Aktion fehlgeschlagen');
 
-            this.showToast(...describe(result));
+            const [message, type] = describe(result);
+            this.showToast(message, type);
+            if (this.approvalRows.has(suggestionId)) this.approvalRows.set(suggestionId, message);
             if (result.state) {
                 // Ein noch laufendes Lesen wäre jetzt veraltet.
                 this.feedbackLoads += 1;
@@ -1311,38 +1322,46 @@ ${this.escapeHtml(draft[field])}</textarea>
         const id = this.escapeHtml(item.id);
         const disabled = this.publishingCards.has(item.id) ? ' disabled' : '';
         return `<button type="button" class="${className}" data-action="${action}-card"
-                    data-id="${id}" data-focus="${action}:${id}"${disabled}>${label}</button>`;
+                    data-id="${id}" data-focus="${action}:${id}"
+                    aria-label="${label}: ${this.escapeHtml(item.title)}"${disabled}>${label}</button>`;
     }
 
     // Alles, was auf den Klick des Owners wartet, gebündelt über den Spalten.
     // Die Filter gelten hier nicht, damit nichts Wartendes untergeht.
+    // Ein Klick verschickt echte Mails, darum rückt nichts nach: Erledigte Zeilen
+    // bleiben bis zum nächsten Öffnen stehen, neue kommen unten dazu.
     renderApprovals(colors) {
         const isOwner = this.canPublishPublic();
         const waiting = window.BoardModel.waitingApprovals(this.suggestions, this.feedback.links, { isOwner });
+        if (waiting.length === 0) this.approvalRows.clear();
+        waiting.forEach(({ id }) => this.approvalRows.has(id) || this.approvalRows.set(id, ''));
+        const rows = [...this.approvalRows.keys()]
+            .map(id => this.suggestions.find(item => item.id === id))
+            .filter(Boolean);
         document.getElementById('boardApprovals').classList.toggle('is-hidden', waiting.length === 0);
         document.getElementById('boardApprovalsCount').textContent = waiting.length;
 
         const labels = { publish: 'Übernehmen', publish_mail: 'Übernehmen und Mail senden' };
-        document.getElementById('boardApprovalsList').innerHTML = waiting.map(item => {
+        document.getElementById('boardApprovalsList').innerHTML = rows.map(item => {
             const line = window.BoardModel.pendingLine(this.feedbackLink(item.id), { isOwner });
             return `
             <article class="board-card board-approval" data-approval="${this.escapeHtml(item.id)}">
                 <div class="board-approval-text">
                     <span class="board-card-title">${this.escapeHtml(item.title)}</span>
                     <span class="tenant-badges">${this.boardBadge(item.ticketNumber)}${this.boardBadge(item.app?.name, this.boardTagClass(item.appId, colors))}</span>
-                    <p>${this.escapeHtml(line.text)}</p>
-                    ${line.error ? `<p class="board-card-pending-error">${this.escapeHtml(line.error)}</p>` : ''}
+                    <p>${this.escapeHtml(line ? line.text : this.approvalRows.get(item.id) || 'Hier wartet keine Änderung mehr.')}</p>
+                    ${line?.error ? `<p class="board-card-pending-error">${this.escapeHtml(line.error)}</p>` : ''}
                 </div>
                 <div class="board-approval-actions">
-                    ${line.canDiscard ? this.publicActionButton(item, 'discard', 'board-text-link', 'Verwerfen') : ''}
-                    ${this.publicActionButton(item, 'publish', 'primary-btn', labels[line.action])}
+                    ${line?.canDiscard ? this.publicActionButton(item, 'discard', 'board-text-link', 'Verwerfen') : ''}
+                    ${line?.action ? this.publicActionButton(item, 'publish', 'primary-btn', labels[line.action]) : ''}
                 </div>
             </article>`;
         }).join('');
     }
 
     // Wartende Änderung und „Im Test“ unter der öffentlichen Zeile. Was der Owner
-    // freigeben kann, bedient er oben im Bündel; die Karte nennt nur den Stand.
+    // entscheiden kann, bedient er oben im Bündel; die Karte nennt nur den Stand.
     renderPublicActions(item) {
         const link = this.feedbackLink(item.id);
         const line = window.BoardModel.pendingLine(link, { isOwner: this.canPublishPublic() });
@@ -1350,13 +1369,11 @@ ${this.escapeHtml(draft[field])}</textarea>
         const test = this.canManageWorkspace() && window.BoardModel.testAction(item, link)
             && !(line?.action && link.pendingStatus === 'im Test');
         if (!line && !test) return '';
-        const bundled = Boolean(line?.action);
 
         return `
             <div class="board-card-pending">
                 ${line ? `<p>${this.escapeHtml(line.text)}</p>` : ''}
-                ${!bundled && line?.error ? `<p class="board-card-pending-error">${this.escapeHtml(line.error)}</p>` : ''}
-                ${!bundled && line?.canDiscard ? this.publicActionButton(item, 'discard', 'board-text-link', 'Verwerfen') : ''}
+                ${line?.error && !line.canDiscard ? `<p class="board-card-pending-error">${this.escapeHtml(line.error)}</p>` : ''}
                 ${test ? this.publicActionButton(item, 'test', 'board-text-link', 'Öffentlich auf Im Test setzen') : ''}
             </div>
         `;

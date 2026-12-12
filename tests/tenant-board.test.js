@@ -478,7 +478,16 @@ test('Die Board-Filter stehen in der gemeinsamen Leiste und gehören nur zum Rei
   const bar = html.slice(html.indexOf('<div class="console-bar">'), html.indexOf('<main class="tenant-admin-views">'));
 
   for (const id of ['tenantTabs', 'boardAppFilter', 'boardLabelFilter']) assert.ok(bar.includes(`id="${id}"`), id);
-  assert.match(html, /\.console-bar:not\(:has\(\[data-view="board"\]\.is-active\)\) \.board-filters \{\s*display: none;/);
+});
+
+test('Die Board-Filter erscheinen nur im Reiter Board', async () => {
+  const board = await openConsole([]);
+  const hidden = () => board.element('boardFilters').classList.contains('is-hidden');
+
+  board.app.switchView('board');
+  assert.equal(hidden(), false);
+  board.app.switchView('entries');
+  assert.equal(hidden(), true);
 });
 
 test('Glas hat einen deckenden Rückfall und genug Kontrast über Schwarz', () => {
@@ -1790,6 +1799,60 @@ test('Das Bündel zeigt Wartendes unabhängig von Filter und Spalte', async () =
   assert.deepEqual(rows, ['b', 'a']);
   assert.equal(String(board.element('boardApprovalsCount').textContent), '2');
   assert.equal(board.element('boardApprovals').classList.contains('is-hidden'), false);
+});
+
+test('Nach dem Freigeben rückt keine Zeile nach: ein zweiter Klick trifft kein anderes Ticket', async () => {
+  const board = await openBoard([entry('a', { priority: 'hoch' }), entry('b')], {
+    feedback: connected([waitingLink('a'), waitingLink('b')]),
+  });
+  board.calls.requests.length = 0;
+  board.server.pushAnswer = settled('published');
+  const rows = () => parseTags(board.markup('boardApprovalsList')).map(({ attributes }) => attributes['data-approval']).filter(Boolean);
+
+  await clickCard(board, 'publish-card', 'a');
+
+  assert.deepEqual(rows(), ['a', 'b']);
+  assert.ok(board.approvalMarkup('a').includes('Veröffentlicht, die Mail ist raus.'));
+  assert.equal(board.approvalMarkup('a').includes('<button'), false);
+  assert.equal(String(board.element('boardApprovalsCount').textContent), '1');
+  assert.deepEqual(requested(board), ['POST /feedback/links/a/publish']);
+});
+
+test('Neu Wartendes kommt unten dazu, auch mit höherer Priorität', async () => {
+  const board = await openBoard([entry('a', { priority: 'kritisch' }), entry('b')], { feedback: connected([waitingLink('b')]) });
+
+  board.app.applyFeedback(connected([waitingLink('a'), waitingLink('b')]));
+  board.app.renderBoard();
+
+  const markup = board.markup('boardApprovalsList');
+  assert.ok(markup.indexOf('data-approval="b"') < markup.indexOf('data-approval="a"'));
+});
+
+test('Scheitert die Mail, bleibt der Hinweis im Bündel, auch ohne sichtbare Karte', async () => {
+  const board = await openBoard([entry('a', { status: 'geschlossen' })], {
+    feedback: connected([waitingLink('a', { pendingStatus: null, pendingMail: false, pendingError: 'Die Mail ging nicht raus.' })]),
+  });
+
+  assert.equal(board.element('boardApprovals').classList.contains('is-hidden'), false);
+  assert.ok(board.approvalMarkup('a').includes('Die Mail ging nicht raus.'));
+  assert.ok(board.approvalMarkup('a').includes('discard-card'));
+  assert.equal(board.approvalMarkup('a').includes('publish-card'), false);
+});
+
+test('Der zweite Klick eines Doppelklicks verwirft nichts', async () => {
+  const board = await openPending();
+  const button = board.find('boardApprovalsList', (attributes) => attributes['data-action'] === 'discard-card');
+
+  board.element('boardApprovalsList').fire('click', { ...fakeEvent(button), detail: 2 });
+  await settle();
+
+  assert.deepEqual(board.calls.requests, []);
+});
+
+test('Die Knöpfe nennen Screenreadern das Ticket', async () => {
+  const board = await openPending();
+
+  assert.equal(attributesOf(board, 'a', 'publish-card')['aria-label'], 'Übernehmen und Mail senden: Titel a');
 });
 
 test('Ohne Wartendes ist das Bündel ausgeblendet', async () => {

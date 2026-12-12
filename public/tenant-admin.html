@@ -28,6 +28,13 @@
             scroll-padding-top: 88px;
         }
 
+        /* Dazwischen bricht die Leiste im Reiter Board in zwei Zeilen um. */
+        @media (min-width: 901px) and (max-width: 1199px) {
+            html {
+                scroll-padding-top: 136px;
+            }
+        }
+
         /* Kopf, Leiste und Board teilen sich Breite und Kanten (höchstens 2400 px). */
         body > .container {
             max-width: calc(2400px + 2 * var(--page-x));
@@ -994,11 +1001,6 @@
             gap: var(--spacing);
         }
 
-        /* Die Filter stehen in der Leiste, gehören aber nur zum Reiter Board. */
-        .console-bar:not(:has([data-view="board"].is-active)) .board-filters {
-            display: none;
-        }
-
         .board-filters {
             display: flex;
             gap: 14px;
@@ -1193,9 +1195,11 @@
             margin: 0;
         }
 
+        /* Auch ohne Knöpfe gleich hoch, damit die Zeilen darunter nicht rücken. */
         .board-approval-actions {
             display: flex;
             flex: none;
+            min-height: 44px;
             align-items: center;
             gap: var(--spacing-md);
         }
@@ -1671,7 +1675,9 @@
             .board-approval-actions {
                 flex-direction: column-reverse;
                 align-items: stretch;
+                justify-content: flex-end;
                 gap: 0;
+                min-height: 88px;
             }
 
             .board-approval-actions .board-text-link {
@@ -1777,7 +1783,7 @@
                 <button type="button" class="tenant-tab" data-action="switch-view" data-view="team">Team</button>
                 <button type="button" class="tenant-tab" data-action="switch-view" data-view="settings">Einstellungen</button>
             </nav>
-            <div class="board-filters">
+            <div id="boardFilters" class="board-filters is-hidden">
                 <label>
                     Board
                     <select id="boardAppFilter">
