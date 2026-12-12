@@ -129,7 +129,7 @@ class VotingApp {
         document.documentElement.setAttribute('data-theme', theme);
         localStorage.setItem('theme', theme);
         const metaTheme = document.querySelector('meta[name="theme-color"]');
-        if (metaTheme) metaTheme.setAttribute('content', theme === 'dark' ? '#0F0F0F' : '#FFFFFF');
+        if (metaTheme) metaTheme.setAttribute('content', theme === 'dark' ? '#1A1816' : '#ECEBEE');
 
         const isDark = theme === 'dark';
         const sunSvg = `<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -950,10 +950,9 @@ class VotingApp {
             const suggestionType = suggestion.type || 'feature';
             const status = suggestion.status || '';
 
-            // Check if resolved (faded out)
+            // Erledigt: ruhigerer Titel, keine Stimme mehr
             const resolvedStatuses = VotingApp.RESOLVED_STATUSES;
             const isImplemented = resolvedStatuses.includes(status);
-            const cardOpacity = isImplemented ? 'opacity: 0.5;' : '';
             const isBug = suggestionType === 'bug';
             const isTicket = suggestionType === 'ticket';
             const isFeature = suggestionType === 'feature';
@@ -1074,7 +1073,7 @@ class VotingApp {
             }
 
             return `
-                <div class="suggestion-card" id="suggestion-${suggestion.id}" style="${cardOpacity}">
+                <div class="suggestion-card${isImplemented ? ' is-resolved' : ''}" id="suggestion-${suggestion.id}">
                     <div class="suggestion-layout">
                         ${iconColumn}
                         <div class="suggestion-content">
@@ -1232,7 +1231,7 @@ class VotingApp {
 
         roadmapView.innerHTML = releases.map(release => {
             const statusLabel = release.status === 'in Arbeit' ? 'In Arbeit' : 'Geplant';
-            const statusColor = release.status === 'in Arbeit' ? '#f59e0b' : '#3b82f6';
+            const statusColor = release.status === 'in Arbeit' ? '#8A5A00' : '#1D55A0';
             const dateStr = this.formatDateShort(release.releaseDate);
 
             const items = (release.items || []).map(item => {
