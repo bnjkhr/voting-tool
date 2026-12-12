@@ -199,6 +199,8 @@ body.has-backdrop::before {
 
 body {
     font-family: var(--font-body);
+    /* Lange Wörter und Adressen in Nutzertexten umbrechen statt die Seite zu verbreitern. Gilt vererbt für alle Texte. */
+    overflow-wrap: anywhere;
     background: var(--background);
     color: var(--text-primary);
     line-height: 1.6;
@@ -746,6 +748,7 @@ body {
 
 /* Header action button (replaces FAB) */
 .header-action-btn {
+    flex-shrink: 0;
     margin-left: auto;
     white-space: nowrap;
     padding: 10px 20px;
@@ -822,7 +825,6 @@ body {
     color: var(--text-primary);
     margin-bottom: var(--spacing-xs);
     line-height: 1.3;
-    overflow-wrap: anywhere;
 }
 
 /* Erledigt: ruhiger, aber ohne Abblendung, damit alles lesbar bleibt. */
@@ -1469,6 +1471,7 @@ body {
 }
 
 .comment-author-badge {
+    flex-shrink: 0;
     background: #B4481C;
     color: white;
     padding: 2px 10px;
@@ -2161,6 +2164,7 @@ body {
 
 .release-item-title {
     flex: 1;
+    min-width: 5rem;
 }
 
 .release-no-items {
@@ -2210,6 +2214,8 @@ body {
    Rechtstexte (Impressum, Datenschutz) + Seiten-Footer
 --------------------------------------------------------------------------- */
 .legal-page {
+    /* Fester Text ohne Nutzereingaben: Wörter ganz lassen. */
+    overflow-wrap: normal;
     max-width: 760px;
     margin: 0 auto;
     padding: 48px 24px 96px;
@@ -2495,7 +2501,6 @@ body {
     font-size: 0.95rem;
     font-weight: 600;
     color: var(--text-primary);
-    overflow-wrap: anywhere;
 }
 
 .similar-item-description {
