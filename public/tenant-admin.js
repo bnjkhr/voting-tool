@@ -902,9 +902,10 @@ class TenantAdminApp {
 
     renderSuggestionCard(item) {
         const canManage = this.canManageWorkspace();
-        const statuses = item.type === 'feature'
-            ? TenantAdminApp.FEATURE_STATUSES
-            : TenantAdminApp.TICKET_STATUSES;
+        const statuses = [
+            ...(item.type === 'feature' ? TenantAdminApp.FEATURE_STATUSES : TenantAdminApp.TICKET_STATUSES),
+            'später',
+        ];
         const typeLabel = item.type === 'bug' ? 'Bug' : item.type === 'ticket' ? 'Ticket' : 'Feature';
         const approvalBadge = item.approved
             ? '<span class="tenant-badge is-success">Freigegeben</span>'
