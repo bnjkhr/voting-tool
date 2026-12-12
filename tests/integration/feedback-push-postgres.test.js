@@ -405,6 +405,36 @@ suite('Zurückschreiben gegen Postgres', async (t) => {
     assert.deepEqual(writes('suggestions'), []);
   });
 
+  // RL-024: Auch gegen den CHECK-Constraint (Migration 0014).
+  for (const kind of ['legacy', 'neu']) {
+    await t.test(`zurückstellen und zurückholen (${kind})`, async () => {
+      await seed();
+      const item = await pair({ ...(kind === 'neu' ? { kind } : {}), entry: { type: 'feature', status: 'wird geprüft' } });
+      const shown = async () => (kind === 'neu' ? publicStatus(item) : legacyDoc(item.entryId).status);
+
+      ok(await setStatus(item, 'zurückgestellt'));
+      assert.equal(await shown(), 'später');
+      ok(await setStatus(item, 'offen'));
+      assert.equal(await shown(), 'wird geprüft');
+      assert.equal(fake.sentMails.length, 0);
+    });
+  }
+
+  await t.test('„später“ mailt erst nach dem Klick, mit eigenem Text', async () => {
+    await seed();
+    const item = await pair({ entry: { ...NOTIFY, type: 'feature', status: 'wird geprüft' } });
+
+    ok(await setStatus(item, 'zurückgestellt'));
+    assert.equal(fake.sentMails.length, 0);
+    assert.deepEqual(await pending(item), ['später', 'mail', true]);
+    assert.equal(legacyDoc(item.entryId).status, 'wird geprüft');
+
+    assert.equal(ok(await publish(item, 'später', true)).result, 'published');
+    assert.equal(legacyDoc(item.entryId).status, 'später');
+    assert.equal(fake.sentMails.length, 1);
+    assert.ok(fake.sentMails[0].html.includes('Gute Idee, aber gerade nicht im Plan'));
+  });
+
   await t.test('unveränderter Status stößt nichts an', async () => {
     await seed();
     const item = await pair({ ticket: { status: 'gelöst' } });

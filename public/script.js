@@ -16,6 +16,8 @@ class VotingApp {
         'in Bearbeitung':       { color: '#f59e0b', icon: '\u231B' },
         'im Test':              { color: '#06b6d4', icon: '\u2699' },
         'wartend':              { color: '#a855f7', icon: '\u23F8' },
+        // Zurückgestellt, nicht abgelehnt: bleibt sichtbar und abstimmbar.
+        'später':               { color: '#8b8fa8', icon: '\u23F8' },
         'gel\u00f6st':          { color: '#10b981', icon: '\u2713' },
         'geschlossen':          { color: '#64748b', icon: '\u2717' },
     };
@@ -963,6 +965,7 @@ class VotingApp {
         'neu': { label: 'Neu', color: '#ef4444' },
         'wird geprüft': { label: 'Wird geprüft', color: '#f59e0b' },
         'wird umgesetzt': { label: 'Wird umgesetzt', color: '#3b82f6' },
+        'später': { label: 'Später', color: '#8b8fa8' },
         'ist umgesetzt': { label: 'Umgesetzt', color: '#059669' },
         'wird nicht umgesetzt': { label: 'Abgelehnt', color: '#ef4444' },
         'offen': { label: 'Offen', color: '#3b82f6' },

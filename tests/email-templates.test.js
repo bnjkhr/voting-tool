@@ -163,3 +163,43 @@ for (const [type, label] of [['ticket', 'Ticket'], ['bug', 'Bug'], ['feature', '
     );
   });
 }
+
+// RL-024: Mail zu „später“.
+const textOf = (html) => html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+
+test('„später“ im alten Board: Text von Ben, Du- und Ich-Form, ohne Roadlight', () => {
+  const mail = buildLegacyStatusMail({ ...LEGACY_MAIL, status: 'später' });
+  const text = textOf(mail.html);
+
+  assert.equal(mail.subject, 'Dein Vorschlag „Beispieltitel“ – später');
+  for (const part of [
+    'Gute Idee, aber gerade nicht im Plan',
+    'Danke für deinen Vorschlag „Beispieltitel“ für Beispiel-App.',
+    'Die Idee ist gut, sie steht aber gerade nicht in meinem Plan. Ich habe sie deshalb auf „Später“ gesetzt. Verloren geht sie damit nicht.',
+    'Wenn sich das ändert, melde ich mich bei dir.',
+  ]) assert.ok(text.includes(part), part);
+  assert.match(text, /bei dir\. Ben /);
+  assert.ok(mail.html.includes('href="https://votingtool.benkohler.de/#suggestion-e1"'));
+  assert.equal(/roadlight/i.test(mail.html), false);
+  assert.equal(/\b(Ihr|Ihre|Ihren|Sie haben)\b/.test(text), false);
+});
+
+for (const [tenantId, personal] of [['roadlight-feedback', true], ['kunde', false], [undefined, false]]) {
+  test(`„später“ im Workspace ${tenantId}: ${personal ? 'Ich-Form' : 'neutral'}`, () => {
+    const text = textOf(buildTenantStatusMail({
+      title: 'T', appName: 'App', entryType: 'feature', status: 'später', entryUrl: 'https://x.test/1', tenantId,
+    }).html);
+    assert.equal(/ Ben /.test(text), personal);
+    assert.equal(text.includes('melde ich mich'), personal);
+    assert.equal(text.includes('bekommst du eine Nachricht'), !personal);
+  });
+}
+
+test('„später“ bei Bug und Ticket: „Meldung“ statt „Idee“, Werte maskiert', () => {
+  for (const entryType of ['bug', 'ticket']) {
+    const mail = buildLegacyStatusMail({ ...LEGACY_MAIL, entryType, title: '<b>x</b>', status: 'später' });
+    assert.equal(mail.subject, 'Deine Meldung „<b>x</b>“ – später');
+    assert.ok(mail.html.includes('&lt;b&gt;x&lt;/b&gt;'));
+    assert.equal(mail.html.includes('Idee'), false);
+  }
+});

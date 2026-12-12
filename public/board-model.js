@@ -8,12 +8,14 @@
         { key: 'test', label: 'Im Test' },
         { key: 'wartet', label: 'Wartet' },
         { key: 'fertig', label: 'Fertig' },
-        // Nur in privaten Workspaces (RL-022), die Konsole blendet sie sonst aus.
+        // In öffentlichen Workspaces heißt sie „Später“ (siehe columnsFor).
         { key: 'zurueck', label: 'Zurückgestellt' },
     ];
 
     // Nicht verworfen, nur nicht jetzt (RL-021): eigene Spalte ganz rechts.
+    // Privat „zurückgestellt“, öffentlich „später“ (RL-024).
     const DEFERRED_STATUS = 'zurückgestellt';
+    const LATER_STATUS = 'später';
     const DEFERRED_COLUMN = 'zurueck';
 
     // Welche Status eine Spalte zeigt. Der erste ist der, den Ablegen setzt.
@@ -23,7 +25,7 @@
         test: ['im Test'],
         wartet: ['wartend'],
         fertig: ['gelöst'],
-        zurueck: [DEFERRED_STATUS],
+        zurueck: [DEFERRED_STATUS, LATER_STATUS],
     };
     // Features kennen kein „Wartet“.
     const FEATURE_COLUMNS = {
@@ -31,12 +33,22 @@
         arbeit: ['wird umgesetzt'],
         test: ['im Test'],
         fertig: ['ist umgesetzt'],
-        zurueck: [DEFERRED_STATUS],
+        zurueck: [DEFERRED_STATUS, LATER_STATUS],
     };
 
     const HIDDEN_STATUSES = ['geschlossen', 'wird nicht umgesetzt'];
     const PRIORITY_ORDER = ['kritisch', 'hoch', 'mittel', 'niedrig'];
     const DONE_LIMIT = 20;
+
+    function columnsFor(isPrivate) {
+        return isPrivate ? COLUMNS : COLUMNS.map(column => (
+            column.key === DEFERRED_COLUMN ? { ...column, label: 'Später' } : column
+        ));
+    }
+
+    function deferredStatusFor(isPrivate) {
+        return isPrivate ? DEFERRED_STATUS : LATER_STATUS;
+    }
 
     function columnsForType(type) {
         return type === 'feature' ? FEATURE_COLUMNS : TICKET_COLUMNS;
@@ -52,7 +64,8 @@
         return match ? match[0] : 'offen';
     }
 
-    function statusFor(columnKey, type) {
+    function statusFor(columnKey, type, { isPrivate = true } = {}) {
+        if (columnKey === DEFERRED_COLUMN) return deferredStatusFor(isPrivate);
         const columns = columnsForType(type);
         return Object.hasOwn(columns, columnKey) ? columns[columnKey][0] : null;
     }
@@ -181,7 +194,7 @@
     }
 
     const api = {
-        COLUMNS, DEFERRED_STATUS, DEFERRED_COLUMN, columnFor, statusFor, needsConfirm, buildBoard, publicLine, unapprovedSummary,
+        COLUMNS, DEFERRED_STATUS, LATER_STATUS, DEFERRED_COLUMN, columnsFor, deferredStatusFor, columnFor, statusFor, needsConfirm, buildBoard, publicLine, unapprovedSummary,
         pendingLine, testAction, boardColorSlots,
     };
 
