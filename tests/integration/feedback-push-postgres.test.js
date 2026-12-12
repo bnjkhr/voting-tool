@@ -420,6 +420,18 @@ suite('Zurückschreiben gegen Postgres', async (t) => {
     });
   }
 
+  await t.test('Zurückholen liest den öffentlichen Stand frisch', async () => {
+    await seed();
+    const item = await pair({ ticket: { status: 'zurückgestellt' }, entry: { type: 'feature', status: 'später' } });
+    await query('update feedback_links set public_status = $1 where suggestion_id = $2', ['wird geprüft', item.id]);
+
+    ok(await setStatus(item, 'offen'));
+
+    assert.equal(legacyDoc(item.entryId).status, 'wird geprüft');
+    assert.deepEqual(writes('suggestions').length, 1);
+    assert.deepEqual(await pending(item), NOTHING_PENDING);
+  });
+
   await t.test('„später“ mailt erst nach dem Klick, mit eigenem Text', async () => {
     await seed();
     const item = await pair({ entry: { ...NOTIFY, type: 'feature', status: 'wird geprüft' } });

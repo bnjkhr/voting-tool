@@ -9114,7 +9114,10 @@ async function pushAfterStatusChange(tenant, suggestionId, status) {
     if (!link?.pushEnabled) return { result: 'none' };
     // Die wartende Änderung spiegelt immer den aktuellen internen Stand; ein
     // überholter Aufruf (`ifTicketStatus`) setzt nichts.
-    const target = targetFor(status, link.publicType, { publicStatus: link.publicStatus });
+    // Beim Zurückholen zählt, ob öffentlich „später“ steht. Der gespeicherte
+    // Stand kann veraltet sein, deshalb hier immer annehmen: Der Lauf liest
+    // frisch und verwirft das Ziel, wenn es nicht stimmt.
+    const target = targetFor(status, link.publicType, { publicStatus: LATER_STATUS });
     const pending = await repos.feedback.setPending({
       tenantId: tenant.id, suggestionId, status: target, reason: 'busy', ifTicketStatus: status,
     });

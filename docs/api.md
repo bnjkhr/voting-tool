@@ -428,7 +428,7 @@ Zuordnung auf.
 
 **Status (Bug/Ticket):** `neu`, `offen`, `in Bearbeitung`, `im Test`, `wartend`, `gelöst`, `geschlossen`
 
-**Nur in privaten Workspaces, alle Typen:** `zurückgestellt` (nicht verworfen, nur nicht jetzt; zählt nicht als offen, mailt nicht; verknüpfte öffentliche Einträge gehen auf `später`)
+**Nur in privaten Workspaces, alle Typen:** `zurückgestellt` (nicht verworfen, nur nicht jetzt; zählt nicht als offen, mailt nicht; verknüpfte öffentliche Einträge gehen auf `später`, mit Mail oder aus einem weiteren Status wie `wird umgesetzt` erst nach dem Klick in der Konsole)
 
 **Nur in öffentlichen Workspaces, alle Typen:** `später` (zurückgestellt, nicht abgelehnt; bleibt sichtbar und abstimmbar)
 

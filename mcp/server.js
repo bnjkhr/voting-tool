@@ -162,7 +162,7 @@ server.tool(
   'Aktualisiert Status, Priorität und/oder Labels eines Eintrags. Mindestens eines der drei Felder muss angegeben werden. Ist ein Ticket mit einem öffentlichen Eintrag verknüpft und das Zurückschreiben eingeschaltet, zieht ein Statuswechsel den öffentlichen Status nach; publicPush in der Antwort sagt, was geschah. Ginge eine Mail oder wäre es ein Rückschritt, wartet die Änderung auf Bens Klick in der Konsole. Benötigt Scope suggestions:status.',
   {
     suggestionId: z.string(),
-    status: z.string().optional().describe('Neuer Status (z.B. "wird umgesetzt", "gelöst"). In privaten Workspaces auch "zurückgestellt": nicht verworfen, nur nicht jetzt; zählt nicht als offen, mailt nicht; ein verknüpfter öffentlicher Eintrag geht auf "später" (mit Mail erst nach Bens Klick). In öffentlichen Workspaces heißt der Status "später".'),
+    status: z.string().optional().describe('Neuer Status (z.B. "wird umgesetzt", "gelöst"). In privaten Workspaces auch "zurückgestellt": nicht verworfen, nur nicht jetzt; zählt nicht als offen, mailt nicht; ein verknüpfter öffentlicher Eintrag geht auf "später" (mit Mail oder als Rückschritt, z.B. aus "wird umgesetzt", erst nach Bens Klick). In öffentlichen Workspaces heißt der Status "später".'),
     priority: z.enum(['niedrig', 'mittel', 'hoch', 'kritisch']).optional(),
     labels: z.array(z.string()).max(20).optional(),
   },
