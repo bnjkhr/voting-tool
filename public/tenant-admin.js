@@ -1301,6 +1301,11 @@ ${this.escapeHtml(draft[field])}</textarea>
         return this.feedback.links.find(entry => entry.suggestionId === suggestionId);
     }
 
+    // Plakette einer Karte; ohne Text entfällt sie.
+    boardBadge(text, className = '') {
+        return text ? `<span class="tenant-badge${className}">${this.escapeHtml(text)}</span>` : '';
+    }
+
     // Öffentliche Aktion als Knopf, gesperrt, solange für das Ticket eine läuft.
     publicActionButton(item, action, className, label) {
         const id = this.escapeHtml(item.id);
@@ -1320,14 +1325,11 @@ ${this.escapeHtml(draft[field])}</textarea>
         const labels = { publish: 'Übernehmen', publish_mail: 'Übernehmen und Mail senden' };
         document.getElementById('boardApprovalsList').innerHTML = waiting.map(item => {
             const line = window.BoardModel.pendingLine(this.feedbackLink(item.id), { isOwner });
-            const badge = (text, className = '') => (text
-                ? `<span class="tenant-badge${className}">${this.escapeHtml(text)}</span>`
-                : '');
             return `
             <article class="board-card board-approval" data-approval="${this.escapeHtml(item.id)}">
                 <div class="board-approval-text">
                     <span class="board-card-title">${this.escapeHtml(item.title)}</span>
-                    <span class="tenant-badges">${badge(item.ticketNumber)}${badge(item.app?.name, this.boardTagClass(item.appId, colors))}</span>
+                    <span class="tenant-badges">${this.boardBadge(item.ticketNumber)}${this.boardBadge(item.app?.name, this.boardTagClass(item.appId, colors))}</span>
                     <p>${this.escapeHtml(line.text)}</p>
                     ${line.error ? `<p class="board-card-pending-error">${this.escapeHtml(line.error)}</p>` : ''}
                 </div>
@@ -1348,12 +1350,13 @@ ${this.escapeHtml(draft[field])}</textarea>
         const test = this.canManageWorkspace() && window.BoardModel.testAction(item, link)
             && !(line?.action && link.pendingStatus === 'im Test');
         if (!line && !test) return '';
+        const bundled = Boolean(line?.action);
 
         return `
             <div class="board-card-pending">
                 ${line ? `<p>${this.escapeHtml(line.text)}</p>` : ''}
-                ${line?.error && !line.action ? `<p class="board-card-pending-error">${this.escapeHtml(line.error)}</p>` : ''}
-                ${line?.canDiscard && !line.action ? this.publicActionButton(item, 'discard', 'board-text-link', 'Verwerfen') : ''}
+                ${!bundled && line?.error ? `<p class="board-card-pending-error">${this.escapeHtml(line.error)}</p>` : ''}
+                ${!bundled && line?.canDiscard ? this.publicActionButton(item, 'discard', 'board-text-link', 'Verwerfen') : ''}
                 ${test ? this.publicActionButton(item, 'test', 'board-text-link', 'Öffentlich auf Im Test setzen') : ''}
             </div>
         `;
@@ -1560,9 +1563,7 @@ ${this.escapeHtml(draft[field])}</textarea>
 
     renderBoardCard(item, draggable, open, colors) {
         const id = this.escapeHtml(item.id);
-        const badge = (text, className = '') => (text
-            ? `<span class="tenant-badge${className}">${this.escapeHtml(text)}</span>`
-            : '');
+        const badge = (...args) => this.boardBadge(...args);
         const priority = item.priority === 'kritisch' || item.priority === 'hoch'
             ? badge(item.priority, ` board-priority-${item.priority}`)
             : '';

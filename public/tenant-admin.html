@@ -1138,8 +1138,8 @@
             color: color-mix(in srgb, var(--danger-color) 70%, var(--text-primary));
         }
 
-        /* Gebündelt über den Spalten: was auf den Klick des Owners wartet. */
-        .board-approvals {
+        .board-approvals,
+        .board-column {
             min-width: 0;
             padding: var(--spacing-sm);
             border: 1px solid rgba(255, 255, 255, 0.75);
@@ -1148,6 +1148,7 @@
             box-shadow: 0 0 0 1px rgba(38, 32, 46, 0.05);
         }
 
+        /* Gebündelt über den Spalten: was auf den Klick des Owners wartet. */
         .board-approvals summary {
             justify-content: flex-start;
             min-height: 44px;
@@ -1399,12 +1400,6 @@
             grid-template-columns: minmax(0, 1fr);
             align-content: start;
             gap: var(--spacing-sm);
-            min-width: 0;
-            padding: var(--spacing-sm);
-            border: 1px solid rgba(255, 255, 255, 0.75);
-            border-radius: 20px;
-            background: rgba(255, 255, 255, 0.42);
-            box-shadow: 0 0 0 1px rgba(38, 32, 46, 0.05);
         }
 
         .board-column.is-drop-target {
