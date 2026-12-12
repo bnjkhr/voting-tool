@@ -6,162 +6,30 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
     <title>Workspace erstellen – Roadlight</title>
+    <link rel="stylesheet" href="/style.css">
     <style>
-        :root {
-            --bg: #f7f5f1;
-            --panel: #ffffff;
-            --ink: #1c1c1c;
-            --muted: #6f6a64;
-            --line: #e4ded6;
-            --accent: #111111;
-            --danger: #b0443e;
-            --success: #087f5b;
-        }
-
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            min-height: 100vh;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-            color: var(--ink);
-            background: var(--bg);
-            display: grid;
-            place-items: center;
-            padding: 24px;
-        }
-
-        .signup-shell {
-            width: min(100%, 620px);
-        }
-
-        .signup-panel {
-            background: var(--panel);
-            border: 1px solid var(--line);
-            border-radius: 8px;
-            overflow: hidden;
-            box-shadow: 0 16px 44px rgba(25, 23, 20, 0.08);
-        }
-
-        .signup-panel-header,
-        .signup-panel-body {
-            padding: 28px;
-        }
-
-        .signup-panel-header {
-            background: #f0ede8;
-            border-bottom: 1px solid var(--line);
-        }
-
-        h1 {
-            margin: 0 0 8px;
-            font-size: 30px;
-            line-height: 1.1;
-        }
-
-        p {
-            margin: 0;
-            color: var(--muted);
-            line-height: 1.5;
-        }
-
-        .signup-form {
-            display: grid;
-            gap: 16px;
-        }
-
-        label {
-            display: grid;
-            gap: 8px;
-            color: var(--muted);
-            font-weight: 700;
-        }
-
-        input {
-            appearance: none;
-            width: 100%;
-            min-height: 48px;
-            border: 1px solid #cfc7bd;
-            border-radius: 8px;
-            background: #ffffff;
-            color: var(--ink);
-            font: inherit;
-            padding: 0 14px;
-        }
-
-        input:focus {
-            border-color: var(--accent);
-            outline: 3px solid rgba(17, 17, 17, 0.12);
-        }
-
-        .signup-consent {
-            display: grid;
-            grid-template-columns: 20px 1fr;
-            gap: 10px;
-            align-items: start;
-            color: var(--ink);
-            font-weight: 600;
-            line-height: 1.45;
-        }
-
-        .signup-consent input[type="checkbox"] {
-            appearance: auto;
-            width: 18px;
-            min-height: 18px;
-            margin: 2px 0 0;
-            padding: 0;
-        }
-
         .signup-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 16px;
         }
 
-        .signup-grid label:first-child,
-        .signup-grid label:nth-child(2),
-        .signup-grid label:nth-child(3) {
+        .signup-grid label:nth-child(-n + 3) {
             grid-column: 1 / -1;
         }
 
-        .primary-btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            min-height: 48px;
-            border-radius: 8px;
-            border: 1px solid var(--accent);
-            padding: 0 18px;
-            font: inherit;
-            font-weight: 800;
-            text-decoration: none;
-            cursor: pointer;
-            background: var(--accent);
-            color: #ffffff;
+        .auth-panel .signup-consent {
+            grid-template-columns: 20px 1fr;
+            gap: 10px;
+            align-items: start;
+            color: var(--text-primary);
+            line-height: 1.45;
         }
 
-        .primary-btn:disabled {
-            cursor: not-allowed;
-            opacity: 0.55;
-        }
-
-        .signup-status {
-            margin-top: 18px;
-            color: var(--muted);
-        }
-
-        .signup-status.is-error {
-            color: var(--danger);
-        }
-
-        .signup-status.is-success {
-            color: var(--success);
-        }
-
-        .signup-status.is-warning {
-            color: var(--warning, #C49A1A);
+        .signup-consent input {
+            width: 18px;
+            height: 18px;
+            margin-top: 2px;
         }
 
         .signup-result {
@@ -170,7 +38,12 @@
             margin-top: 18px;
         }
 
-        /* Honeypot für Bots: für Menschen und Screenreader unsichtbar. */
+        .signup-result:empty {
+            display: none;
+        }
+
+        /* Honeypot für Bots: für Menschen und Screenreader unsichtbar. Steht
+           bewusst hier und nicht in style.css, damit er nie sichtbar aufblitzt. */
         .form-trap {
             position: absolute;
             left: -10000px;
@@ -190,15 +63,15 @@
         }
     </style>
 </head>
-<body>
-    <main class="signup-shell">
-        <section class="signup-panel">
-            <div class="signup-panel-header">
+<body class="auth-page has-backdrop">
+    <main class="auth-shell is-wide">
+        <section class="auth-panel">
+            <div class="auth-panel-header">
                 <h1>Workspace erstellen</h1>
                 <p>Erstelle deinen Workspace und erhalte den Login-Link per E-Mail.</p>
             </div>
-            <div class="signup-panel-body">
-                <form id="signupForm" class="signup-form">
+            <div>
+                <form id="signupForm">
                     <div class="signup-grid">
                         <label>
                             E-Mail
@@ -230,7 +103,7 @@
                     </div>
                     <div data-turnstile></div>
                     <button id="signupBtn" class="primary-btn" type="submit">Workspace erstellen</button>
-                    <p style="margin-top: 12px; font-size: 0.85rem; color: var(--muted);">
+                    <p style="margin-top: 12px; font-size: 0.85rem; color: var(--text-secondary);">
                         Mit dem Erstellen eines Workspaces akzeptierst du die
                         <a href="/agb.html" rel="noopener">Nutzungsbedingungen</a> und best&auml;tigst,
                         die <a href="/datenschutz.html" rel="noopener">Datenschutzerkl&auml;rung</a> gelesen zu haben.
@@ -243,10 +116,10 @@
         </section>
     </main>
 
-    <footer style="max-width: 480px; margin: 32px auto 0; padding: 20px; border-top: 1px solid var(--line); display: flex; gap: 16px; justify-content: center; font-size: 0.9rem;">
-        <a href="/impressum.html" style="color: var(--muted); text-decoration: none;">Impressum</a>
-        <a href="/datenschutz.html" style="color: var(--muted); text-decoration: none;">Datenschutz</a>
-        <a href="/agb.html" style="color: var(--muted); text-decoration: none;">AGB</a>
+    <footer class="site-footer">
+        <a href="/impressum.html">Impressum</a>
+        <a href="/datenschutz.html">Datenschutz</a>
+        <a href="/agb.html">AGB</a>
     </footer>
 
     <script src="form-guard.js"></script>

@@ -490,14 +490,26 @@ test('Die Board-Filter erscheinen nur im Reiter Board', async () => {
   assert.equal(hidden(), true);
 });
 
-test('Glas hat einen deckenden Rückfall und genug Kontrast über Schwarz', () => {
-  assert.match(html, /@supports not \(\(backdrop-filter/);
-  assert.match(html, /@media \(prefers-reduced-transparency: reduce\)/);
-  const [, glass] = /--glass: (linear-gradient[^;]+);/.exec(html);
-  const weakest = Math.min(...[...glass.matchAll(/255, 255, 255, ([\d.]+)/g)].map(([, alpha]) => Number(alpha)));
-  const grey = Math.floor(255 * weakest).toString(16).padStart(2, '0');
-  const [, text] = /--text-secondary: (#[0-9A-F]{6});/i.exec(html);
-  assert.ok(contrast(text, `#${grey.repeat(3)}`) >= 4.5);
+test('Glas hat einen deckenden Rückfall und genug Kontrast, hell über Schwarz und dunkel über Weiß', () => {
+  const css = read('style.css');
+  assert.match(css, /@supports not \(\(backdrop-filter/);
+  assert.match(css, /@media \(prefers-reduced-transparency: reduce\)/);
+
+  // Die Glaswerte stehen nur in style.css; die Konsole bringt keine eigenen mit.
+  for (const name of ['--glass', '--panel', '--card-shadow', '--backdrop']) assert.ok(!html.includes(`${name}: `), name);
+
+  const block = (head) => css.slice(css.indexOf(`\n${head} {`), css.indexOf('\n}', css.indexOf(`\n${head} {`)));
+  for (const [head, behind] of [[':root', 0], ['[data-theme="dark"]', 255]]) {
+    const values = block(head);
+    const [, glass] = /--glass: (linear-gradient[^;]+);/.exec(values);
+    const [, text] = /--text-secondary: (#[0-9A-F]{6});/i.exec(values);
+    const stops = [...glass.matchAll(/rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/g)];
+    assert.equal(stops.length, 2, head);
+    for (const [, r, g, b, alpha] of stops) {
+      const mixed = [r, g, b].map((c) => Math.round(c * alpha + behind * (1 - alpha)).toString(16).padStart(2, '0'));
+      assert.ok(contrast(text, `#${mixed.join('')}`) >= 4.5, `${head} ${mixed}`);
+    }
+  }
 });
 
 test('switchView zeigt das Board', async () => {
