@@ -845,16 +845,6 @@ body {
     letter-spacing: 0.01em;
 }
 
-.label-button {
-    cursor: pointer;
-    transition: var(--transition-fast);
-}
-
-.label-button:hover {
-    background: var(--surface-hover);
-    transform: translateY(-1px);
-}
-
 .label .label-meta {
     font-weight: 700;
     font-size: 0.68rem;
@@ -1519,7 +1509,7 @@ body {
 }
 
 .comments-error {
-    color: var(--danger-color);
+    color: color-mix(in srgb, var(--danger-color) 70%, var(--text-primary));
     padding: 8px;
     font-size: 0.9rem;
 }
@@ -1878,7 +1868,7 @@ body {
         height: 18px;
         padding: 0 5px;
         border-radius: var(--radius-full);
-        background: var(--primary-color);
+        background: #B4481C;
         color: #fff;
         font-size: 0.7rem;
         font-weight: 700;
@@ -2600,8 +2590,14 @@ body {
     cursor: pointer;
 }
 
+@media (max-width: 480px) {
+    /* 300 px für das Turnstile-Feld. */
+    .auth-panel { padding: 24px 20px; }
+}
+
 .auth-panel form {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--spacing-md);
 }
 
