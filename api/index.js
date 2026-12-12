@@ -161,6 +161,9 @@ const VALID_PRIORITIES = ['niedrig', 'mittel', 'hoch', 'kritisch'];
 
 const TICKET_STATUSES = ['neu', 'offen', 'in Bearbeitung', 'im Test', 'wartend', 'gelöst', 'geschlossen'];
 const FEATURE_STATUSES = ['neu', 'wird geprüft', 'wird umgesetzt', 'im Test', 'ist umgesetzt', 'wird nicht umgesetzt'];
+// Zurückgestellt, nicht abgelehnt (RL-024); für alle Typen. Bleibt sichtbar und
+// abstimmbar, deshalb nicht in RESOLVED_STATUSES.
+const LATER_STATUS = 'später';
 const RESOLVED_STATUSES = ['ist umgesetzt', 'wird nicht umgesetzt', 'gelöst', 'geschlossen'];
 const RELEASE_STATUSES = ['geplant', 'in Arbeit', 'veröffentlicht'];
 
@@ -455,8 +458,8 @@ async function loadPublicReleasesForApp(appId, tenantId, statusFilter) {
 }
 
 function getValidStatusesForType(type) {
-  if (type === 'feature') return FEATURE_STATUSES;
-  return TICKET_STATUSES; // tickets and bugs share the same workflow
+  // tickets and bugs share the same workflow
+  return [...(type === 'feature' ? FEATURE_STATUSES : TICKET_STATUSES), LATER_STATUS];
 }
 
 function mapStatusToLegacyTag(type, status) {
@@ -705,8 +708,33 @@ async function sendAdminCommentNotificationEmail(suggestionId, suggestionTitle, 
   }
 }
 
+// Mail zu „später“: derselbe Text wie buildLaterMail auf main, dort geht die
+// Mail beim Zurückstellen eines verknüpften Tickets raus.
+function buildLaterMail({ title, appName, entryType, suggestionUrl }) {
+  const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+  const feature = entryType === 'feature';
+  return {
+    subject: `${feature ? 'Dein Vorschlag' : 'Deine Meldung'} „${title}“ – später`,
+    html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: #333;">${feature ? 'Gute Idee, aber gerade nicht im Plan' : 'Gerade nicht im Plan'}</h2>
+          <p>Danke für ${feature ? 'deinen Vorschlag' : 'deine Meldung'} „${escape(title)}“ für ${escape(appName)}.</p>
+          <p>${feature ? 'Die Idee ist gut, sie' : 'Sie'} steht aber gerade nicht in meinem Plan. Ich habe sie deshalb auf „Später“ gesetzt. Verloren geht sie damit nicht.</p>
+          <p>Wenn sich das ändert, melde ich mich bei dir.</p>
+          <p>Ben</p>
+          <p><a href="${suggestionUrl}" style="background-color: #007bff; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">Eintrag ansehen</a></p>
+          <hr style="margin: 30px 0; border: none; border-top: 1px solid #dee2e6;">
+          <p style="color: #6c757d; font-size: 12px;">
+            Du erhältst diese E-Mail, weil du Benachrichtigungen für diesen Eintrag aktiviert hast.
+          </p>
+        </div>
+      `,
+  };
+}
+
 // Helper function to send user notification email
-async function sendUserNotificationEmail(userEmail, suggestionId, title, status, comment, appName, entryType = 'feature') {
+// `newStatus`: der neue Eintragsstatus, falls er einen eigenen Mailtext hat.
+async function sendUserNotificationEmail(userEmail, suggestionId, title, status, comment, appName, entryType = 'feature', newStatus = null) {
   if (!process.env.RESEND_API_KEY) {
     console.warn('Email not configured - RESEND_API_KEY missing');
     return;
@@ -739,6 +767,7 @@ async function sendUserNotificationEmail(userEmail, suggestionId, title, status,
     const { data, error } = await resend.emails.send({
       from: fromEmail,
       to: userEmail,
+      ...(newStatus === LATER_STATUS ? buildLaterMail({ title, appName, entryType, suggestionUrl }) : {
       subject: `Ihr ${entryLabel} "${title}" - ${statusText}`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
@@ -757,6 +786,7 @@ async function sendUserNotificationEmail(userEmail, suggestionId, title, status,
           </p>
         </div>
       `
+      }),
     });
 
     if (error) {
@@ -4882,7 +4912,7 @@ app.put('/api/user/notification-settings', rateLimit(60000, 10), async (req, res
 });
 
 // Send notification to suggestion creator (helper function for admin actions)
-async function notifySuggestionCreator(suggestionId, status, comment = null) {
+async function notifySuggestionCreator(suggestionId, status, comment = null, newStatus = null) {
   try {
     // Get suggestion details
     const suggestionDoc = await db.collection('suggestions').doc(suggestionId).get();
@@ -4909,7 +4939,8 @@ async function notifySuggestionCreator(suggestionId, status, comment = null) {
           status,
           comment,
           appName,
-          entryType
+          entryType,
+          newStatus
         );
       }
       return;
@@ -4931,7 +4962,8 @@ async function notifySuggestionCreator(suggestionId, status, comment = null) {
         status,
         comment,
         appName,
-        entryType
+        entryType,
+        newStatus
       );
     }
   } catch (error) {
@@ -4991,7 +5023,7 @@ app.put('/api/admin/suggestions/:suggestionId/status', requireAdminAuth, async (
       });
 
       try {
-        await notifySuggestionCreator(suggestionId, 'tag_updated', `Neuer Status: ${normalizedStatus}`);
+        await notifySuggestionCreator(suggestionId, 'tag_updated', `Neuer Status: ${normalizedStatus}`, normalizedStatus);
       } catch (notificationError) {
         console.error('Error sending status notification:', notificationError);
       }
