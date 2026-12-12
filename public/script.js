@@ -1186,7 +1186,6 @@ class VotingApp {
             // Check if resolved (faded out)
             const resolvedStatuses = VotingApp.RESOLVED_STATUSES;
             const isImplemented = resolvedStatuses.includes(status);
-            const cardOpacity = isImplemented ? 'opacity: 0.8;' : '';
             const isBug = suggestionType === 'bug';
             const isTicket = suggestionType === 'ticket';
             const isFeature = suggestionType === 'feature';
@@ -1307,7 +1306,7 @@ class VotingApp {
             }
 
             return `
-                <div class="suggestion-card" id="suggestion-${suggestion.id}" data-suggestion-id="${this.escapeHtml(suggestion.id)}" style="${cardOpacity}">
+                <div class="suggestion-card" id="suggestion-${suggestion.id}" data-suggestion-id="${this.escapeHtml(suggestion.id)}">
                     <div class="suggestion-layout">
                         ${iconColumn}
                         <div class="suggestion-content">
