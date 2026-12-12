@@ -1183,7 +1183,7 @@ class VotingApp {
             const suggestionType = suggestion.type || 'feature';
             const status = suggestion.status || '';
 
-            // Check if resolved (faded out)
+            // Erledigt: ruhigerer Titel, keine Stimme mehr
             const resolvedStatuses = VotingApp.RESOLVED_STATUSES;
             const isImplemented = resolvedStatuses.includes(status);
             const isBug = suggestionType === 'bug';
@@ -1306,7 +1306,7 @@ class VotingApp {
             }
 
             return `
-                <div class="suggestion-card" id="suggestion-${suggestion.id}" data-suggestion-id="${this.escapeHtml(suggestion.id)}">
+                <div class="suggestion-card${isImplemented ? ' is-resolved' : ''}" id="suggestion-${suggestion.id}" data-suggestion-id="${this.escapeHtml(suggestion.id)}">
                     <div class="suggestion-layout">
                         ${iconColumn}
                         <div class="suggestion-content">
