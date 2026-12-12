@@ -217,6 +217,8 @@ Admin-Kommentar hinzufügen (auto-freigegeben). Benötigt `comments:write`.
 
 **Status (Bug/Ticket):** `neu`, `offen`, `in Bearbeitung`, `im Test`, `wartend`, `gelöst`, `geschlossen`
 
+**Status (alle Typen):** `später` (zurückgestellt, nicht abgelehnt; bleibt sichtbar und abstimmbar)
+
 **Prioritäten:** `niedrig`, `mittel`, `hoch`, `kritisch`
 
 **Bug-Severities:** `low`, `medium`, `high`, `critical` (wird beim Erstellen automatisch in `priority` gemappt)
