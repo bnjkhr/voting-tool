@@ -863,7 +863,7 @@ class AdminApp {
                 html += `
                     <div style="${containerStyle}">
                         <div style="display: flex; justify-content: space-between; align-items: start; gap: 8px; flex-wrap: wrap;">
-                            <div style="flex: 1;">
+                            <div style="flex: 1 1 8rem;">
                                 <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px;">
                                     ${authorBadge}
                                     ${statusBadge}
