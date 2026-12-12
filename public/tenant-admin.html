@@ -9,17 +9,7 @@
     <link rel="stylesheet" href="style.css">
     <style>
         :root {
-            --text-secondary: #4A4540;
             --page-x: 32px;
-            --hairline: rgba(38, 32, 46, 0.10);
-            --control-line: #8C8782;
-            --accent-strong: #B4481C;
-            /* Glas nur für schwebende Leisten. Selbst über reinem Schwarz bleibt
-               die Schrift darauf (--text-secondary) bei mindestens 4,5:1. */
-            --glass: linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.72));
-            --glass-solid: #FBFAFC;
-            --glass-filter: blur(22px) saturate(180%);
-            --glass-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 1px var(--hairline), 0 10px 30px -12px rgba(38, 32, 46, 0.28);
         }
 
         /* Was per Tastatur den Fokus bekommt, soll nicht unter der schwebenden
@@ -49,27 +39,9 @@
             margin-inline: auto;
         }
 
-        body.workspace-admin-shell {
-            background: #ECEBEE;
-        }
-
-        /* Farbe hinter dem Glas: steht fest, ohne Bewegung. */
-        body.workspace-admin-shell::before {
-            content: '';
-            position: fixed;
-            inset: 0;
-            z-index: -1;
-            pointer-events: none;
-            background:
-                radial-gradient(52vw 46vh at 4% 0%, rgba(240, 140, 92, 0.42), transparent 72%),
-                radial-gradient(56vw 52vh at 98% 4%, rgba(92, 142, 222, 0.42), transparent 72%),
-                radial-gradient(60vw 60vh at 62% 104%, rgba(150, 122, 214, 0.28), transparent 72%),
-                radial-gradient(46vw 50vh at 8% 100%, rgba(84, 176, 170, 0.26), transparent 72%);
-        }
-
         .console-bar,
         .board-switcher {
-            border: 1px solid rgba(255, 255, 255, 0.85);
+            border: 1px solid var(--glass-edge);
             border-radius: 20px;
             background: var(--glass);
             -webkit-backdrop-filter: var(--glass-filter);
@@ -89,24 +61,6 @@
             gap: 6px 16px;
             margin-bottom: var(--spacing-md);
             padding: 6px;
-        }
-
-        /* Rückfall: deckend statt Glas. */
-        @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-            :root {
-                --glass: var(--glass-solid);
-            }
-        }
-
-        @media (prefers-reduced-transparency: reduce) {
-            :root {
-                --glass: var(--glass-solid);
-                --glass-filter: none;
-            }
-
-            body.workspace-admin-shell::before {
-                display: none;
-            }
         }
 
         .tenant-admin-header {
@@ -149,8 +103,9 @@
             display: grid;
             gap: var(--spacing-sm);
             padding: var(--spacing-lg);
-            border-bottom: 1px solid var(--border);
-            background: var(--background-alt);
+            border-radius: var(--radius-xl);
+            background: var(--panel);
+            box-shadow: var(--panel-shadow);
         }
 
         .workspace-context-row {
@@ -216,23 +171,52 @@
         }
 
         .tenant-admin-panel {
+            border-radius: var(--radius-xl);
             background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-md);
-            overflow: hidden;
+            box-shadow: var(--card-shadow);
         }
 
         .tenant-admin-panel > h2,
         .tenant-admin-panel > h3 {
             margin: 0;
-            padding: var(--spacing-md) var(--spacing-lg);
-            background: var(--background-alt);
-            border-bottom: 1px solid var(--border);
-            font-size: 1rem;
+            padding: var(--spacing-lg) var(--spacing-lg) 0;
+            font-size: 1.1rem;
+            letter-spacing: -0.01em;
         }
 
         .tenant-admin-panel-body {
-            padding: var(--spacing-lg);
+            padding: var(--spacing-md) var(--spacing-lg) var(--spacing-lg);
+        }
+
+        .tenant-admin-panel a:not([class*="-btn"]) {
+            color: var(--text-primary);
+            text-underline-offset: 3px;
+        }
+
+        .tenant-admin-panel textarea {
+            width: 100%;
+            padding: 11px 12px;
+            border: 1px solid var(--control-line);
+            border-radius: var(--radius-md);
+            background: var(--surface);
+            color: var(--text-primary);
+            font: inherit;
+            font-size: 1rem;
+            font-weight: 400;
+            line-height: 1.4;
+            resize: vertical;
+        }
+
+        .tenant-admin-panel textarea:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px var(--primary-glow);
+            outline: none;
+        }
+
+        .tenant-admin-panel :is(input, textarea)::placeholder {
+            color: var(--text-muted);
+            font-weight: 400;
+            opacity: 1;
         }
 
         .tenant-admin-stats {
@@ -271,10 +255,10 @@
         .tenant-team-form input,
         .tenant-settings-form input {
             width: 100%;
-            min-height: 42px;
+            min-height: 44px;
             padding: 9px 12px;
-            border: 1px solid var(--border);
-            border-radius: var(--radius-sm);
+            border: 1px solid var(--control-line);
+            border-radius: var(--radius-md);
             background: var(--surface);
             color: var(--text-primary);
             font: inherit;
@@ -282,8 +266,8 @@
 
         .tenant-team-form input:focus,
         .tenant-settings-form input:focus {
-            border-color: var(--primary);
-            box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent);
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px var(--primary-glow);
             outline: none;
         }
 
@@ -301,7 +285,7 @@
         }
 
         .tenant-settings-note {
-            margin: 0;
+            margin: 0 0 var(--spacing-sm);
             color: var(--text-secondary);
             font-size: 0.82rem;
             line-height: 1.45;
@@ -313,6 +297,11 @@
             margin-top: var(--spacing-md);
         }
 
+        .tenant-team-section > div {
+            display: grid;
+            gap: var(--spacing-sm);
+        }
+
         .tenant-team-section h4 {
             margin: 0;
             font-size: 0.85rem;
@@ -322,9 +311,9 @@
         .tenant-team-item {
             display: grid;
             gap: 4px;
-            padding: var(--spacing-sm);
+            padding: var(--spacing);
             border: 1px solid var(--border);
-            border-radius: var(--radius-sm);
+            border-radius: var(--radius-md);
             background: var(--surface);
         }
 
@@ -412,7 +401,7 @@
             min-height: 0;
             margin: 0;
             padding: 0;
-            accent-color: var(--primary);
+            accent-color: var(--primary-color);
             cursor: pointer;
         }
 
@@ -457,9 +446,9 @@
         .tenant-api-key-item {
             display: grid;
             gap: 4px;
-            padding: var(--spacing-sm);
+            padding: var(--spacing);
             border: 1px solid var(--border);
-            border-radius: var(--radius-sm);
+            border-radius: var(--radius-md);
             background: var(--surface);
         }
 
@@ -478,9 +467,9 @@
         .tenant-board-item {
             display: grid;
             gap: 6px;
-            padding: var(--spacing-sm);
+            padding: var(--spacing);
             border: 1px solid var(--border);
-            border-radius: var(--radius-sm);
+            border-radius: var(--radius-md);
             background: var(--surface);
         }
 
@@ -499,8 +488,8 @@
 
         .tenant-board-confirm input {
             padding: 6px 8px;
-            border: 1px solid var(--border);
-            border-radius: var(--radius-sm);
+            border: 1px solid var(--control-line);
+            border-radius: var(--radius-md);
             background: var(--surface);
             color: var(--text-primary);
         }
@@ -515,20 +504,21 @@
 
         .tenant-board-meta span {
             padding: 4px 7px;
-            border: 1px solid var(--border);
-            border-radius: 999px;
-            background: var(--background-alt);
+            border-radius: 7px;
+            background: var(--badge);
         }
 
         .tenant-admin-list {
             display: grid;
+            grid-template-columns: minmax(0, 1fr);
             gap: var(--spacing-md);
         }
 
         .tenant-suggestion-card {
+            min-width: 0;
             background: var(--surface);
-            border: 1px solid var(--border);
             border-radius: var(--radius-md);
+            box-shadow: var(--card-shadow);
             padding: var(--spacing-lg);
             display: grid;
             gap: var(--spacing-md);
@@ -563,23 +553,20 @@
             font-size: 0.75rem;
             line-height: 1;
             padding: 5px 8px;
-            border-radius: 999px;
-            background: var(--background-alt);
+            border-radius: 7px;
+            background: var(--badge);
             color: var(--text-secondary);
-            border: 1px solid var(--border);
             font-weight: 600;
         }
 
         .tenant-badge.is-warning {
-            background: color-mix(in srgb, #f59e0b 14%, var(--surface));
-            color: #b45309;
-            border-color: #f59e0b;
+            background: #FBE7B8;
+            color: #5C4300;
         }
 
         .tenant-badge.is-success {
-            background: color-mix(in srgb, #10b981 14%, var(--surface));
-            color: #047857;
-            border-color: #10b981;
+            background: #CEF0E1;
+            color: #03543F;
         }
 
         .billing-plan {
@@ -688,10 +675,10 @@
         .tenant-admin-panel select,
         .board-filters select {
             width: 100%;
-            min-height: 42px;
+            min-height: 44px;
             padding: 9px 38px 9px 12px;
-            border: 1px solid var(--border);
-            border-radius: var(--radius-sm);
+            border: 1px solid var(--control-line);
+            border-radius: var(--radius-md);
             background:
                 linear-gradient(45deg, transparent 50%, var(--text-secondary) 50%) calc(100% - 18px) 50% / 6px 6px no-repeat,
                 linear-gradient(135deg, var(--text-secondary) 50%, transparent 50%) calc(100% - 13px) 50% / 6px 6px no-repeat,
@@ -713,8 +700,8 @@
 
         .tenant-admin-panel select:focus,
         .board-filters select:focus {
-            border-color: var(--primary);
-            box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent);
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px var(--primary-glow);
             outline: none;
         }
 
@@ -837,18 +824,18 @@
         }
 
         .admin-auth-form input {
-            min-height: 42px;
+            min-height: 44px;
             padding: 9px 12px;
-            border: 1px solid var(--border);
-            border-radius: var(--radius-sm);
+            border: 1px solid var(--control-line);
+            border-radius: var(--radius-md);
             background: var(--surface);
             color: var(--text-primary);
             font: inherit;
         }
 
         .admin-auth-form input:focus {
-            border-color: var(--primary);
-            box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent);
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px var(--primary-glow);
             outline: none;
         }
 
@@ -881,14 +868,14 @@
         }
 
         .tenant-tab:hover {
-            background: rgba(255, 255, 255, 0.5);
+            background: var(--tab-hover);
             color: var(--text-primary);
         }
 
         .tenant-tab.is-active {
-            background: #FFFFFF;
+            background: var(--tab-active);
             color: var(--text-primary);
-            box-shadow: 0 0 0 1px var(--hairline), 0 2px 6px -1px rgba(38, 32, 46, 0.16);
+            box-shadow: var(--tab-shadow);
         }
 
         .tenant-view {
@@ -897,13 +884,11 @@
 
         .tenant-view.is-active {
             display: grid;
+            grid-template-columns: minmax(0, 1fr);
             gap: var(--spacing-lg);
             align-items: start;
         }
 
-        .tenant-view[data-view="entries"].is-active {
-            grid-template-columns: 1fr;
-        }
 
         .tenant-filter-bar {
             display: flex;
@@ -946,11 +931,11 @@
         }
 
         .todo-stack {
-            background: var(--surface);
-            border: 1px solid var(--primary-color);
-            border-radius: var(--radius-md);
-            margin-bottom: var(--spacing-md);
-            overflow: hidden;
+            padding: var(--spacing-sm);
+            border: 1px solid var(--panel-edge);
+            border-radius: var(--radius-xl);
+            background: var(--panel);
+            box-shadow: var(--panel-shadow);
         }
         .todo-stack.is-hidden { display: none; }
         .todo-stack-head {
@@ -958,15 +943,14 @@
             justify-content: space-between;
             align-items: center;
             gap: var(--spacing-sm);
-            padding: var(--spacing-md) var(--spacing-lg);
-            background: var(--primary-color);
-            color: var(--text-inverse);
+            padding: var(--spacing-sm) var(--spacing-sm) var(--spacing);
         }
         .todo-stack-head strong { font-size: 1rem; }
-        .todo-stack-head span { font-size: 0.8rem; opacity: 0.9; }
-        .todo-stack-body { display: grid; gap: var(--spacing-sm); padding: var(--spacing-md); }
+        .todo-stack-head span { color: var(--text-secondary); font-size: 0.82rem; }
+        .todo-stack-body { display: grid; gap: var(--spacing-sm); }
         .todo-card {
-            border: 1px solid var(--border);
+            background: var(--surface);
+            box-shadow: var(--card-shadow);
             border-radius: var(--radius-md);
             padding: var(--spacing-md);
             display: grid;
@@ -984,7 +968,6 @@
             align-items: center;
             margin: 0;
             padding: var(--spacing-md) var(--spacing-lg);
-            background: var(--background-alt);
             font-weight: 700;
             font-size: 1rem;
             min-height: 44px;
@@ -992,12 +975,11 @@
         details.tenant-collapsible > summary::-webkit-details-marker { display: none; }
         details.tenant-collapsible > summary::after { content: '▸'; color: var(--text-secondary); }
         details.tenant-collapsible[open] > summary::after { content: '▾'; }
-        details.tenant-collapsible[open] > summary { border-bottom: 1px solid var(--border); }
+        details.tenant-collapsible[open] > .tenant-admin-panel-body { padding-top: var(--spacing-xs); }
 
         /* ─── Kanban-Board ─────────────────────────────────────────── */
 
         .tenant-view[data-view="board"].is-active {
-            grid-template-columns: minmax(0, 1fr);
             gap: var(--spacing);
         }
 
@@ -1018,7 +1000,6 @@
         .board-filters select {
             width: 176px;
             min-height: 44px;
-            border-color: var(--control-line);
             border-radius: 14px;
             box-shadow: none;
             font-size: 0.92rem;
@@ -1086,8 +1067,8 @@
             width: 100%;
             min-height: 44px;
             padding: 9px 12px;
-            border: 1px solid var(--border);
-            border-radius: var(--radius-sm);
+            border: 1px solid var(--control-line);
+            border-radius: var(--radius-md);
             background: var(--surface);
             color: var(--text-primary);
             font: inherit;
@@ -1144,10 +1125,10 @@
         .board-column {
             min-width: 0;
             padding: var(--spacing-sm);
-            border: 1px solid rgba(255, 255, 255, 0.75);
-            border-radius: 20px;
-            background: rgba(255, 255, 255, 0.42);
-            box-shadow: 0 0 0 1px rgba(38, 32, 46, 0.05);
+            border: 1px solid var(--panel-edge);
+            border-radius: var(--radius-xl);
+            background: var(--panel);
+            box-shadow: var(--panel-shadow);
         }
 
         /* Gebündelt über den Spalten: was auf den Klick des Owners wartet. */
@@ -1444,7 +1425,7 @@
             padding: 10px var(--spacing) 2px;
             border-radius: var(--radius-md);
             background: var(--surface);
-            box-shadow: 0 0 0 1px rgba(38, 32, 46, 0.07), 0 1px 2px rgba(38, 32, 46, 0.06), 0 6px 14px -8px rgba(38, 32, 46, 0.18);
+            box-shadow: var(--card-shadow);
             overflow-wrap: anywhere;
         }
 
@@ -1498,9 +1479,6 @@
 
         .board-card .tenant-badge {
             padding: 3px 7px;
-            border-color: transparent;
-            border-radius: 7px;
-            background: #F0EFF2;
             line-height: 1.25;
         }
 
@@ -1632,6 +1610,16 @@
                 box-shadow: 0 0 0 1px var(--hairline);
             }
 
+            /* Plaketten und Knöpfe unter den Text statt daneben. */
+            .tenant-suggestion-top {
+                flex-direction: column;
+                gap: var(--spacing-sm);
+            }
+
+            .tenant-release-item .tenant-team-actions {
+                grid-template-columns: auto auto;
+            }
+
             .board-filters {
                 gap: 6px;
             }
@@ -1702,9 +1690,9 @@
             }
 
             .board-switch.is-active {
-                background: #FFFFFF;
+                background: var(--tab-active);
                 color: var(--text-primary);
-                box-shadow: 0 0 0 1px var(--hairline), 0 2px 6px -1px rgba(38, 32, 46, 0.16);
+                box-shadow: var(--tab-shadow);
             }
 
             .board-columns {
@@ -1740,7 +1728,7 @@
         }
     </style>
 </head>
-<body class="workspace-admin-shell">
+<body class="workspace-admin-shell has-backdrop">
     <div class="container">
         <header class="tenant-admin-header">
             <div>
