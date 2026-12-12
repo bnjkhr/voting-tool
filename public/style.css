@@ -185,7 +185,10 @@ body.has-backdrop::before {
     background: var(--backdrop);
 }
 
-.suggestions-topbar {
+/* Glasfläche der schwebenden Leisten: Board und Konsole. */
+.suggestions-topbar,
+.console-bar,
+.board-switcher {
     border: 1px solid var(--glass-edge);
     border-radius: var(--radius-xl);
     background: var(--glass);
