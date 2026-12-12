@@ -222,7 +222,7 @@ async function openConsole(suggestions, {
 
   const dom = { active: null };
   const elements = new Map();
-  const containers = ['boardSwitcher', 'boardColumns'];
+  const containers = ['boardApprovalsList', 'boardSwitcher', 'boardColumns'];
   const element = (id) => {
     if (!elements.has(id)) {
       elements.set(id, containers.includes(id) ? fakeContainer(id, dom) : fakeElement());
@@ -415,6 +415,10 @@ async function openConsole(suggestions, {
     .split(/(?=<article )/)
     .find((part) => part.includes(`data-board-card="${id}"`))
     .split('</article>')[0];
+  // Zeile im Bündel „Wartet auf deine Freigabe“, leer ohne wartende Änderung.
+  const approvalMarkup = (id) => markup('boardApprovalsList')
+    .split(/(?=<article )/)
+    .find((part) => part.includes(`data-approval="${id}"`)) || '';
   const moveTargets = (id) => parseTags(cardMarkup(id))
     .filter(({ attributes }) => attributes['data-action'] === 'move-card')
     .map(({ attributes }) => attributes['data-column']);
@@ -447,7 +451,7 @@ async function openConsole(suggestions, {
   };
 
   return {
-    app, server, calls, element, markup, tags, columnMarkup, cardsIn, cardMarkup, moveTargets, writes, find, card, column, sections, tabs, matchMedia,
+    app, server, calls, element, markup, tags, columnMarkup, cardsIn, cardMarkup, approvalMarkup, moveTargets, writes, find, card, column, sections, tabs, matchMedia,
     dom, documentNode, node, focused, cardDetails, pressMove,
   };
 }
@@ -468,6 +472,32 @@ test('Reiter „Board“ steht zwischen „Einträge“ und „Releases“', () 
 test('board-model.js wird vor tenant-admin.js geladen', () => {
   assert.ok(html.indexOf('src="board-model.js"') > -1);
   assert.ok(html.indexOf('src="board-model.js"') < html.indexOf('src="tenant-admin.js"'));
+});
+
+test('Die Board-Filter stehen in der gemeinsamen Leiste und gehören nur zum Reiter Board', () => {
+  const bar = html.slice(html.indexOf('<div class="console-bar">'), html.indexOf('<main class="tenant-admin-views">'));
+
+  for (const id of ['tenantTabs', 'boardAppFilter', 'boardLabelFilter']) assert.ok(bar.includes(`id="${id}"`), id);
+});
+
+test('Die Board-Filter erscheinen nur im Reiter Board', async () => {
+  const board = await openConsole([]);
+  const hidden = () => board.element('boardFilters').classList.contains('is-hidden');
+
+  board.app.switchView('board');
+  assert.equal(hidden(), false);
+  board.app.switchView('entries');
+  assert.equal(hidden(), true);
+});
+
+test('Glas hat einen deckenden Rückfall und genug Kontrast über Schwarz', () => {
+  assert.match(html, /@supports not \(\(backdrop-filter/);
+  assert.match(html, /@media \(prefers-reduced-transparency: reduce\)/);
+  const [, glass] = /--glass: (linear-gradient[^;]+);/.exec(html);
+  const weakest = Math.min(...[...glass.matchAll(/255, 255, 255, ([\d.]+)/g)].map(([, alpha]) => Number(alpha)));
+  const grey = Math.floor(255 * weakest).toString(16).padStart(2, '0');
+  const [, text] = /--text-secondary: (#[0-9A-F]{6});/i.exec(html);
+  assert.ok(contrast(text, `#${grey.repeat(3)}`) >= 4.5);
 });
 
 test('switchView zeigt das Board', async () => {
@@ -618,9 +648,8 @@ test('Das Stylesheet kennt alle acht Farbplätze aus dem Plan, lesbar', () => {
 });
 
 test('„kritisch“ ist rot mit weißer Schrift', () => {
-  const [, rule] = /\.board-card \.board-priority-kritisch \{([^}]*)\}/.exec(html);
+  const [, rule] = /\.board-card \.tenant-badge\.board-priority-kritisch \{([^}]*)\}/.exec(html);
 
-  assert.match(rule, /border-color: #BF2F2F;/);
   assert.match(rule, /background: #BF2F2F;/);
   assert.match(rule, /color: #FFFFFF;/);
   assert.ok(contrast('#BF2F2F', '#FFFFFF') >= 4.5);
@@ -1311,9 +1340,10 @@ async function openBoard(suggestions, options, prepare = () => {}) {
 }
 
 const clickCard = async (board, action, id) => {
-  const button = board.find('boardColumns', (attributes) => attributes['data-action'] === action
-    && attributes['data-id'] === id);
-  board.element('boardColumns').fire('click', fakeEvent(button));
+  const wanted = (attributes) => attributes['data-action'] === action && attributes['data-id'] === id;
+  const container = ['boardApprovalsList', 'boardColumns']
+    .find((name) => parseTags(board.markup(name)).some(({ attributes }) => wanted(attributes)));
+  board.element(container).fire('click', fakeEvent(board.find(container, wanted)));
   await settle();
 };
 
@@ -1690,7 +1720,8 @@ const waitingLink = (suggestionId, fields = {}) => publicLink(suggestionId, {
   publicStatus: 'offen', pushEnabled: true, pendingStatus: 'gelöst', pendingReason: 'mail', pendingMail: true,
   pendingError: null, pushStage: null, ...fields,
 });
-const elementsOf = (board, id) => parseTags(board.cardMarkup(id));
+// Karte und Bündelzeile zusammen: Ein Knopf darf nur an einer Stelle stehen.
+const elementsOf = (board, id) => parseTags(board.approvalMarkup(id) + board.cardMarkup(id));
 const pushButtons = (board, id) => elementsOf(board, id)
   .map(({ attributes }) => attributes['data-action'])
   .filter((action) => ['publish-card', 'discard-card', 'test-card'].includes(action));
@@ -1714,12 +1745,14 @@ async function openPending(fields = {}, options = {}) {
   return board;
 }
 
-test('Karte zeigt die wartende Änderung mit einem gefüllten Knopf und Textlink', async () => {
+test('Das Bündel zeigt die wartende Änderung mit einem gefüllten Knopf und Textlink', async () => {
   const board = await openPending();
 
   assert.ok(board.cardMarkup('a').includes('Wartet auf Veröffentlichung: gelöst'));
-  assert.ok(board.cardMarkup('a').includes('>Übernehmen und Mail senden<'));
-  assert.deepEqual(pushButtons(board, 'a'), ['publish-card', 'discard-card']);
+  assert.ok(board.approvalMarkup('a').includes('>Übernehmen und Mail senden<'));
+  assert.ok(board.approvalMarkup('a').includes('Titel a'));
+  assert.deepEqual(pushButtons(board, 'a'), ['discard-card', 'publish-card']);
+  assert.equal(board.cardMarkup('a').includes('publish-card'), false);
   assert.equal(attributesOf(board, 'a', 'publish-card').class, 'primary-btn');
   assert.equal(attributesOf(board, 'a', 'discard-card').class, 'board-text-link');
   assert.equal(filled(board, 'a'), 1);
@@ -1728,8 +1761,8 @@ test('Karte zeigt die wartende Änderung mit einem gefüllten Knopf und Textlink
 test('Ohne Mail heißt der Knopf „Übernehmen“', async () => {
   const board = await openPending({ pendingMail: false, pendingReason: 'backward' });
 
-  assert.ok(board.cardMarkup('a').includes('>Übernehmen<'));
-  assert.equal(board.cardMarkup('a').includes('Mail senden'), false);
+  assert.ok(board.approvalMarkup('a').includes('>Übernehmen<'));
+  assert.equal(board.approvalMarkup('a').includes('Mail senden'), false);
 });
 
 for (const [who, options] of [
@@ -1752,7 +1785,81 @@ for (const [who, options] of [
 test('Plattform-Admin, der Owner ist, bekommt den Knopf', async () => {
   const board = await openPending({}, { role: 'super_admin', membership: { role: 'owner' } });
 
-  assert.deepEqual(pushButtons(board, 'a'), ['publish-card', 'discard-card']);
+  assert.deepEqual(pushButtons(board, 'a'), ['discard-card', 'publish-card']);
+});
+
+test('Das Bündel zeigt Wartendes unabhängig von Filter und Spalte', async () => {
+  const board = await openBoard([
+    entry('a', { status: 'gelöst' }), entry('b', { status: 'geschlossen', priority: 'hoch' }), entry('c'),
+  ], { feedback: connected([waitingLink('a'), waitingLink('b'), publicLink('c', { pushEnabled: true })]) });
+  board.app.boardFilters.appId = 'a2';
+  board.app.renderBoard();
+
+  const rows = parseTags(board.markup('boardApprovalsList')).map(({ attributes }) => attributes['data-approval']).filter(Boolean);
+  assert.deepEqual(rows, ['b', 'a']);
+  assert.equal(String(board.element('boardApprovalsCount').textContent), '2');
+  assert.equal(board.element('boardApprovals').classList.contains('is-hidden'), false);
+});
+
+test('Nach dem Freigeben rückt keine Zeile nach: ein zweiter Klick trifft kein anderes Ticket', async () => {
+  const board = await openBoard([entry('a', { priority: 'hoch' }), entry('b')], {
+    feedback: connected([waitingLink('a'), waitingLink('b')]),
+  });
+  board.calls.requests.length = 0;
+  board.server.pushAnswer = settled('published');
+  const rows = () => parseTags(board.markup('boardApprovalsList')).map(({ attributes }) => attributes['data-approval']).filter(Boolean);
+
+  await clickCard(board, 'publish-card', 'a');
+
+  assert.deepEqual(rows(), ['a', 'b']);
+  assert.ok(board.approvalMarkup('a').includes('Veröffentlicht, die Mail ist raus.'));
+  assert.equal(board.approvalMarkup('a').includes('<button'), false);
+  assert.equal(String(board.element('boardApprovalsCount').textContent), '1');
+  assert.deepEqual(requested(board), ['POST /feedback/links/a/publish']);
+});
+
+test('Neu Wartendes kommt unten dazu, auch mit höherer Priorität', async () => {
+  const board = await openBoard([entry('a', { priority: 'kritisch' }), entry('b')], { feedback: connected([waitingLink('b')]) });
+
+  board.app.applyFeedback(connected([waitingLink('a'), waitingLink('b')]));
+  board.app.renderBoard();
+
+  const markup = board.markup('boardApprovalsList');
+  assert.ok(markup.indexOf('data-approval="b"') < markup.indexOf('data-approval="a"'));
+});
+
+test('Scheitert die Mail, bleibt der Hinweis im Bündel, auch ohne sichtbare Karte', async () => {
+  const board = await openBoard([entry('a', { status: 'geschlossen' })], {
+    feedback: connected([waitingLink('a', { pendingStatus: null, pendingMail: false, pendingError: 'Die Mail ging nicht raus.' })]),
+  });
+
+  assert.equal(board.element('boardApprovals').classList.contains('is-hidden'), false);
+  assert.ok(board.approvalMarkup('a').includes('Die Mail ging nicht raus.'));
+  assert.ok(board.approvalMarkup('a').includes('discard-card'));
+  assert.equal(board.approvalMarkup('a').includes('publish-card'), false);
+});
+
+test('Der zweite Klick eines Doppelklicks verwirft nichts', async () => {
+  const board = await openPending();
+  const button = board.find('boardApprovalsList', (attributes) => attributes['data-action'] === 'discard-card');
+
+  board.element('boardApprovalsList').fire('click', { ...fakeEvent(button), detail: 2 });
+  await settle();
+
+  assert.deepEqual(board.calls.requests, []);
+});
+
+test('Die Knöpfe nennen Screenreadern das Ticket', async () => {
+  const board = await openPending();
+
+  assert.equal(attributesOf(board, 'a', 'publish-card')['aria-label'], 'Übernehmen und Mail senden: Titel a');
+});
+
+test('Ohne Wartendes ist das Bündel ausgeblendet', async () => {
+  const board = await openBoard([entry('a')], { feedback: connected([publicLink('a', { pushEnabled: true })]) });
+
+  assert.equal(board.element('boardApprovals').classList.contains('is-hidden'), true);
+  assert.equal(board.markup('boardApprovalsList'), '');
 });
 
 test('Die Rolle aus der echten Sitzung entscheidet', async () => {
@@ -1816,7 +1923,7 @@ for (const [result, message] of [
   });
 }
 
-test('Verlangt der Server die Mail, zeigt die Karte danach den Mail-Knopf', async () => {
+test('Verlangt der Server die Mail, zeigt das Bündel danach den Mail-Knopf', async () => {
   const board = await openPending({ pendingMail: false });
   board.server.pushAnswer = (server) => {
     server.feedback.links = [waitingLink('a', { pendingMail: true })];
@@ -1825,7 +1932,7 @@ test('Verlangt der Server die Mail, zeigt die Karte danach den Mail-Knopf', asyn
 
   await clickCard(board, 'publish-card', 'a');
 
-  assert.ok(board.cardMarkup('a').includes('Übernehmen und Mail senden'));
+  assert.ok(board.approvalMarkup('a').includes('Übernehmen und Mail senden'));
   assert.equal(board.calls.requests.length, 1);
 });
 
@@ -1834,10 +1941,10 @@ test('Doppelklick sendet nur einmal, der Knopf ist solange gesperrt', async () =
   let release;
   board.server.holdPush = new Promise((resolve) => { release = resolve; });
   board.server.pushAnswer = settled('published');
-  const button = () => board.find('boardColumns', (attributes) => attributes['data-action'] === 'publish-card');
+  const button = () => board.find('boardApprovalsList', (attributes) => attributes['data-action'] === 'publish-card');
 
-  board.element('boardColumns').fire('click', fakeEvent(button()));
-  board.element('boardColumns').fire('click', fakeEvent(button()));
+  board.element('boardApprovalsList').fire('click', fakeEvent(button()));
+  board.element('boardApprovalsList').fire('click', fakeEvent(button()));
   await settle();
 
   assert.ok('disabled' in attributesOf(board, 'a', 'publish-card'));
@@ -1850,9 +1957,9 @@ test('Doppelklick sendet nur einmal, der Knopf ist solange gesperrt', async () =
 
 test('Der zweite Klick eines Doppelklicks trifft keinen neuen Knopf', async () => {
   const board = await openPending();
-  const button = board.find('boardColumns', (attributes) => attributes['data-action'] === 'publish-card');
+  const button = board.find('boardApprovalsList', (attributes) => attributes['data-action'] === 'publish-card');
 
-  board.element('boardColumns').fire('click', { ...fakeEvent(button), detail: 2 });
+  board.element('boardApprovalsList').fire('click', { ...fakeEvent(button), detail: 2 });
   await settle();
 
   assert.deepEqual(board.calls.requests, []);
@@ -1910,8 +2017,8 @@ test('Fehlertext wird als Text gezeigt', async () => {
     pendingReason: 'failed', pendingError: '<img src=x onerror=alert(1)>', pendingStatus: '<img src=y>',
   });
 
-  assert.equal(board.tags().some(({ tag }) => tag === 'img'), false);
-  assert.ok(board.cardMarkup('a').includes('&lt;img src=x onerror=alert(1)&gt;'));
+  assert.equal([...board.tags(), ...elementsOf(board, 'a')].some(({ tag }) => tag === 'img'), false);
+  assert.ok(board.approvalMarkup('a').includes('&lt;img src=x onerror=alert(1)&gt;'));
 });
 
 const testing = (fields = {}) => connected([publicLink('a', {

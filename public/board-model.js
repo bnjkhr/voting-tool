@@ -177,6 +177,17 @@
         };
     }
 
+    // Tickets, deren öffentliche Änderung den Owner braucht, in der Reihenfolge
+    // der Spalten: was auf seinen Klick wartet und was beim Senden schiefging.
+    // Auch solche, die keine Spalte zeigt.
+    function waitingApprovals(items, links, { isOwner = false } = {}) {
+        if (!isOwner) return [];
+        const byId = new Map(links.map(link => [link.suggestionId, link]));
+        return items
+            .filter(item => pendingLine(byId.get(item.id), { isOwner }))
+            .sort(compareCards);
+    }
+
     // „Im Test“ wird öffentlich nur auf Wunsch gesetzt.
     function testAction(item, link) {
         return item.status === 'im Test' && Boolean(link?.pushEnabled) && link.publicStatus !== 'im Test';
@@ -195,7 +206,7 @@
 
     const api = {
         COLUMNS, DEFERRED_STATUS, LATER_STATUS, DEFERRED_COLUMN, columnsFor, deferredStatusFor, columnFor, statusFor, needsConfirm, buildBoard, publicLine, unapprovedSummary,
-        pendingLine, testAction, boardColorSlots,
+        pendingLine, waitingApprovals, testAction, boardColorSlots,
     };
 
     if (typeof module !== 'undefined' && module.exports) {
