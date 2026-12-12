@@ -8,28 +8,112 @@
     <title>Tenant Admin – Roadlight</title>
     <link rel="stylesheet" href="style.css">
     <style>
+        :root {
+            --text-secondary: #4A4540;
+            --page-x: 32px;
+            --hairline: rgba(38, 32, 46, 0.10);
+            --control-line: #8C8782;
+            --accent-strong: #B4481C;
+            /* Glas nur für schwebende Leisten. Selbst über reinem Schwarz bleibt
+               die Schrift darauf (--text-secondary) bei mindestens 4,5:1. */
+            --glass: linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.72));
+            --glass-solid: #FBFAFC;
+            --glass-filter: blur(22px) saturate(180%);
+            --glass-shadow: inset 0 1px 0 #FFFFFF, 0 0 0 1px var(--hairline), 0 10px 30px -12px rgba(38, 32, 46, 0.28);
+        }
+
+        /* Was per Tastatur den Fokus bekommt, soll nicht unter der schwebenden
+           Leiste liegen. */
+        html {
+            scroll-padding-top: 88px;
+        }
+
+        /* Kopf, Leiste und Board teilen sich Breite und Kanten (höchstens 2400 px). */
         body > .container {
-            max-width: 1320px;
+            max-width: calc(2400px + 2 * var(--page-x));
+            padding: 20px var(--page-x) 40px;
+        }
+
+        /* Die übrigen Reiter behalten ihre lesbare Breite. */
+        .workspace-onboarding,
+        .tenant-view:not([data-view="board"]) {
+            width: 100%;
+            max-width: 1272px;
+            margin-inline: auto;
         }
 
         body.workspace-admin-shell {
-            background: #f6f4ef;
+            background: #ECEBEE;
+        }
+
+        /* Farbe hinter dem Glas: steht fest, ohne Bewegung. */
+        body.workspace-admin-shell::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            pointer-events: none;
+            background:
+                radial-gradient(52vw 46vh at 4% 0%, rgba(240, 140, 92, 0.42), transparent 72%),
+                radial-gradient(56vw 52vh at 98% 4%, rgba(92, 142, 222, 0.42), transparent 72%),
+                radial-gradient(60vw 60vh at 62% 104%, rgba(150, 122, 214, 0.28), transparent 72%),
+                radial-gradient(46vw 50vh at 8% 100%, rgba(84, 176, 170, 0.26), transparent 72%);
+        }
+
+        .console-bar,
+        .board-switcher {
+            border: 1px solid rgba(255, 255, 255, 0.85);
+            border-radius: 20px;
+            background: var(--glass);
+            -webkit-backdrop-filter: var(--glass-filter);
+            backdrop-filter: var(--glass-filter);
+            box-shadow: var(--glass-shadow);
+        }
+
+        /* Reiter links, die Filter des Boards rechts. */
+        .console-bar {
+            position: sticky;
+            top: 12px;
+            z-index: 20;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px 16px;
+            margin-bottom: var(--spacing-md);
+            padding: 6px;
+        }
+
+        /* Rückfall: deckend statt Glas. */
+        @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+            :root {
+                --glass: var(--glass-solid);
+            }
+        }
+
+        @media (prefers-reduced-transparency: reduce) {
+            :root {
+                --glass: var(--glass-solid);
+                --glass-filter: none;
+            }
+
+            body.workspace-admin-shell::before {
+                display: none;
+            }
         }
 
         .tenant-admin-header {
             display: flex;
             justify-content: space-between;
-            align-items: flex-start;
+            align-items: center;
             gap: var(--spacing-md);
-            padding: var(--spacing-xl) 0 var(--spacing-lg);
-            border-bottom: 1px solid var(--border);
-            margin-bottom: var(--spacing-lg);
+            padding-bottom: var(--spacing-md);
         }
 
         .workspace-topline {
             display: flex;
             flex-wrap: wrap;
-            gap: 8px;
+            gap: 6px;
             align-items: center;
             margin-top: var(--spacing-sm);
         }
@@ -37,20 +121,21 @@
         .workspace-pill {
             display: inline-flex;
             align-items: center;
-            min-height: 32px;
-            padding: 0 11px;
-            border: 1px solid var(--border);
+            min-height: 26px;
+            padding: 0 10px;
+            border: 1px solid var(--hairline);
             border-radius: 999px;
-            background: var(--surface);
+            background: rgba(255, 255, 255, 0.6);
             color: var(--text-secondary);
-            font-size: 0.82rem;
-            font-weight: 700;
+            font-size: 0.78rem;
+            font-weight: 600;
+            overflow-wrap: anywhere;
         }
 
         .workspace-pill.is-role {
-            color: #047857;
-            border-color: #10b981;
-            background: color-mix(in srgb, #10b981 12%, var(--surface));
+            color: #03543F;
+            border-color: transparent;
+            background: #CEF0E1;
         }
 
         .workspace-context-card {
@@ -87,12 +172,40 @@
         .tenant-admin-header h1 {
             margin: 0 0 var(--spacing-xs);
             font-family: var(--font-heading);
-            font-size: clamp(1.6rem, 4vw, 2.4rem);
+            font-size: 1.65rem;
+            line-height: 1.2;
+            letter-spacing: -0.02em;
         }
 
         .tenant-admin-header p {
             margin: 0;
             color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        /* Nebenaktionen: schlichter Text ohne Rahmen. Der Text schließt mit der
+           Kante ab, die Tippfläche ragt darüber hinaus. */
+        .admin-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: var(--spacing-xs);
+            margin-right: -12px;
+        }
+
+        .admin-actions .secondary-btn {
+            min-height: 44px;
+            padding: 0 12px;
+            border: 0;
+            background: transparent;
+            box-shadow: none;
+            color: var(--text-primary);
+            white-space: nowrap;
+        }
+
+        .admin-actions .secondary-btn:hover {
+            background: rgba(255, 255, 255, 0.6);
+            box-shadow: none;
+            transform: none;
         }
 
         .tenant-admin-panel {
@@ -565,7 +678,8 @@
             font-weight: 600;
         }
 
-        .tenant-admin-panel select {
+        .tenant-admin-panel select,
+        .board-filters select {
             width: 100%;
             min-height: 42px;
             padding: 9px 38px 9px 12px;
@@ -584,12 +698,14 @@
             transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
         }
 
-        .tenant-admin-panel select:hover {
+        .tenant-admin-panel select:hover,
+        .board-filters select:hover {
             border-color: var(--text-secondary);
             background-color: var(--surface-hover);
         }
 
-        .tenant-admin-panel select:focus {
+        .tenant-admin-panel select:focus,
+        .board-filters select:focus {
             border-color: var(--primary);
             box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent);
             outline: none;
@@ -737,32 +853,35 @@
 
         .tenant-admin-tabs {
             display: flex;
-            flex-wrap: wrap;
-            gap: var(--spacing-xs, 6px);
-            margin-bottom: var(--spacing-lg);
-            border-bottom: 1px solid var(--border);
+            gap: 2px;
+            min-width: 0;
         }
 
         .tenant-tab {
             appearance: none;
+            flex: none;
+            min-height: 44px;
+            padding: 0 var(--spacing-md);
             border: none;
+            border-radius: 14px;
             background: transparent;
-            padding: var(--spacing-sm) var(--spacing-md);
-            font-size: 0.95rem;
+            font: inherit;
+            font-size: 0.92rem;
             font-weight: 600;
             color: var(--text-secondary);
+            white-space: nowrap;
             cursor: pointer;
-            border-bottom: 2px solid transparent;
-            margin-bottom: -1px;
         }
 
         .tenant-tab:hover {
+            background: rgba(255, 255, 255, 0.5);
             color: var(--text-primary);
         }
 
         .tenant-tab.is-active {
+            background: #FFFFFF;
             color: var(--text-primary);
-            border-bottom-color: var(--text-primary);
+            box-shadow: 0 0 0 1px var(--hairline), 0 2px 6px -1px rgba(38, 32, 46, 0.16);
         }
 
         .tenant-view {
@@ -872,11 +991,37 @@
 
         .tenant-view[data-view="board"].is-active {
             grid-template-columns: minmax(0, 1fr);
-            gap: var(--spacing-md);
+            gap: var(--spacing);
         }
 
-        .tenant-view[data-view="board"] select {
+        /* Die Filter stehen in der Leiste, gehören aber nur zum Reiter Board. */
+        .console-bar:not(:has([data-view="board"].is-active)) .board-filters {
+            display: none;
+        }
+
+        .board-filters {
+            display: flex;
+            gap: 14px;
+        }
+
+        .board-filters label {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-sm);
+            color: var(--text-secondary);
+            font-size: 0.82rem;
+            font-weight: 600;
+        }
+
+        .board-filters select {
+            width: 176px;
             min-height: 44px;
+            border-color: var(--control-line);
+            border-radius: 14px;
+            box-shadow: none;
+            font-size: 0.92rem;
+            font-weight: 600;
+            text-overflow: ellipsis;
         }
 
         .board-pending {
@@ -890,6 +1035,7 @@
             flex-wrap: wrap;
             align-items: center;
             column-gap: var(--spacing-md);
+            margin: -8px 0;
             color: var(--text-secondary);
             font-size: 0.88rem;
         }
@@ -969,14 +1115,13 @@
             text-underline-offset: 3px;
         }
 
-        /* Wartende Veröffentlichung: ein gefüllter Knopf je Karte, darunter
-           Textlinks. */
+        /* Stand einer wartenden Veröffentlichung, dazu höchstens Textlinks. */
         .board-card-pending {
             display: grid;
             grid-template-columns: minmax(0, 1fr);
             justify-items: start;
             gap: var(--spacing-xs);
-            margin-top: var(--spacing-xs);
+            margin: 6px 0 var(--spacing-xs);
             padding-top: var(--spacing-sm);
             border-top: 1px solid var(--border-light);
             color: var(--text-primary);
@@ -993,15 +1138,75 @@
             color: color-mix(in srgb, var(--danger-color) 70%, var(--text-primary));
         }
 
-        .board-card-pending .primary-btn {
-            justify-self: stretch;
-            min-height: 44px;
+        /* Gebündelt über den Spalten: was auf den Klick des Owners wartet. */
+        .board-approvals {
+            min-width: 0;
             padding: var(--spacing-sm);
-            line-height: 1.3;
-            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.75);
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.42);
+            box-shadow: 0 0 0 1px rgba(38, 32, 46, 0.05);
         }
 
-        .board-card-pending .primary-btn:disabled {
+        .board-approvals summary {
+            justify-content: flex-start;
+            min-height: 44px;
+            border-radius: var(--radius-md);
+            font-weight: 700;
+            list-style: none;
+            cursor: pointer;
+        }
+
+        .board-approvals summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .board-approvals-list {
+            display: grid;
+            gap: var(--spacing-sm);
+        }
+
+        .board-card.board-approval {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: var(--spacing-sm) var(--spacing-lg);
+            padding-block: var(--spacing-sm);
+        }
+
+        .board-approval-text {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px var(--spacing);
+            min-width: 0;
+            font-size: 0.82rem;
+        }
+
+        .board-approval-text .board-card-title,
+        .board-approval-text .board-card-pending-error {
+            flex-basis: 100%;
+        }
+
+        .board-approval-text p {
+            margin: 0;
+        }
+
+        .board-approval-actions {
+            display: flex;
+            flex: none;
+            align-items: center;
+            gap: var(--spacing-md);
+        }
+
+        .board-approval-actions .primary-btn {
+            min-width: 244px;
+            min-height: 44px;
+            border-radius: var(--radius);
+            box-shadow: none;
+        }
+
+        .board-approval-actions .primary-btn:disabled {
             cursor: progress;
         }
 
@@ -1009,11 +1214,11 @@
            Karte aussieht. */
         .board-new-link {
             min-height: 44px;
-            padding: 0 var(--spacing-xs);
-            border: 1px dashed var(--border);
-            border-radius: var(--radius);
-            background: transparent;
-            color: var(--text-secondary);
+            padding: 0 var(--spacing);
+            border: 1px dashed var(--control-line);
+            border-radius: var(--radius-md);
+            background: rgba(255, 255, 255, 0.35);
+            color: var(--text-primary);
             font: inherit;
             font-size: 0.82rem;
             font-weight: 600;
@@ -1028,8 +1233,8 @@
             gap: var(--spacing-xs);
             min-width: 0;
             padding: var(--spacing-sm) var(--spacing);
-            border: 2px solid var(--primary-color);
-            border-radius: var(--radius);
+            border: 2px solid var(--accent-strong);
+            border-radius: var(--radius-md);
             background: var(--surface);
             overflow-wrap: anywhere;
         }
@@ -1144,7 +1349,7 @@
         .board-tag-6 { --tag-bg: #F2E8DD; --tag-text: #7A4A1E; }
         .board-tag-7 { --tag-bg: #E6E9EE; --tag-text: #3E4C63; }
 
-        .board-card .board-tag,
+        .board-card .tenant-badge.board-tag,
         .board-new-chip.board-tag {
             border-color: transparent;
             background: var(--tag-bg);
@@ -1171,23 +1376,20 @@
             display: grid;
             grid-auto-flow: column;
             grid-auto-columns: minmax(0, 1fr);
-            gap: var(--spacing-sm);
+            gap: var(--spacing);
         }
 
         .board-columns > .tenant-empty {
             grid-column: 1 / -1;
         }
 
-        /* Breite Fenster: Das Board bricht aus dem Container aus und nutzt die
-           Fensterbreite (höchstens 2400 px). Kopf, Tabs und Filter bleiben
-           schmal und lesbar. Unter 180 px je Spalte wird gescrollt statt
-           gestaucht. */
+        /* Unter 180 px je Spalte wird gescrollt statt gestaucht. Der Innenabstand
+           lässt den feinen Rändern Platz, die der Scrollbereich sonst abschneidet. */
         @media (min-width: 901px) {
             .board-columns {
-                --board-width: max(100%, min(100vw - 2 * var(--spacing-xl), 2400px));
-                width: var(--board-width);
-                margin-left: calc((100% - var(--board-width)) / 2);
                 grid-auto-columns: minmax(180px, 1fr);
+                margin: -1px;
+                padding: 1px;
                 overflow-x: auto;
             }
         }
@@ -1199,40 +1401,51 @@
             gap: var(--spacing-sm);
             min-width: 0;
             padding: var(--spacing-sm);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-md);
-            background: var(--background-alt);
+            border: 1px solid rgba(255, 255, 255, 0.75);
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.42);
+            box-shadow: 0 0 0 1px rgba(38, 32, 46, 0.05);
         }
 
         .board-column.is-drop-target {
-            border-color: var(--primary-color);
-            background: color-mix(in srgb, var(--primary-color) 9%, var(--background-alt));
+            border-color: var(--accent-strong);
+            background: rgba(255, 255, 255, 0.8);
+            box-shadow: 0 0 0 1px var(--accent-strong);
         }
 
         .board-column-head {
             display: flex;
             justify-content: space-between;
+            align-items: center;
             gap: var(--spacing-sm);
-            padding: 0 var(--spacing-xs);
-            font-size: 0.9rem;
+            padding: 4px 4px 2px 8px;
+            font-size: 0.95rem;
+            letter-spacing: -0.01em;
         }
 
-        .board-column-count,
+        .board-column-count {
+            min-width: 28px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.8);
+            font-size: 0.8rem;
+            text-align: center;
+            font-variant-numeric: tabular-nums;
+        }
+
         .board-column-note {
+            padding: var(--spacing-xs) var(--spacing-sm);
             color: var(--text-secondary);
-        }
-
-        .board-column-note {
-            padding: var(--spacing-xs);
             font-size: 0.82rem;
         }
 
+        /* Karten sind deckend weiß, damit der Text immer lesbar bleibt. */
         .board-card {
             min-width: 0;
-            padding: var(--spacing-sm) var(--spacing);
-            border: 1px solid var(--border);
-            border-radius: var(--radius);
+            padding: 10px var(--spacing) 2px;
+            border-radius: var(--radius-md);
             background: var(--surface);
+            box-shadow: 0 0 0 1px rgba(38, 32, 46, 0.07), 0 1px 2px rgba(38, 32, 46, 0.06), 0 6px 14px -8px rgba(38, 32, 46, 0.18);
             overflow-wrap: anywhere;
         }
 
@@ -1255,7 +1468,8 @@
         .board-card-public a:focus-visible,
         .board-link-field input:focus-visible,
         .board-text-link:focus-visible,
-        .board-card-pending .primary-btn:focus-visible,
+        .board-approvals summary:focus-visible,
+        .board-approval .primary-btn:focus-visible,
         .board-column:focus-visible,
         .board-move-options button:focus-visible,
         .board-new-link:focus-visible,
@@ -1269,8 +1483,8 @@
 
         .board-card-details summary {
             display: grid;
-            align-content: center;
-            gap: 6px;
+            align-content: start;
+            gap: var(--spacing-sm);
         }
 
         .board-card-title {
@@ -1279,20 +1493,26 @@
             line-height: 1.35;
         }
 
+        .board-card .tenant-badges {
+            gap: 4px;
+        }
+
         .board-card .tenant-badge {
+            padding: 3px 7px;
+            border-color: transparent;
+            border-radius: 7px;
+            background: #F0EFF2;
             line-height: 1.25;
         }
 
-        .board-card .board-priority-kritisch {
-            border-color: #BF2F2F;
+        .board-card .tenant-badge.board-priority-kritisch {
             background: #BF2F2F;
             color: #FFFFFF;
         }
 
-        .board-card .board-priority-hoch {
-            border-color: var(--warning-color);
-            background: var(--warning-light);
-            color: var(--text-primary);
+        .board-card .tenant-badge.board-priority-hoch {
+            background: #FBE7B8;
+            color: #5C4300;
         }
 
         .board-card-description {
@@ -1303,15 +1523,30 @@
             white-space: pre-wrap;
         }
 
-        /* Nebenaktion: schlichter Textlink ohne Rahmen. */
         .board-card-move summary {
             display: flex;
             align-items: center;
+            justify-content: space-between;
             color: var(--text-secondary);
             font-size: 0.82rem;
-            font-weight: 600;
-            text-decoration: underline;
-            text-underline-offset: 3px;
+            font-weight: 500;
+        }
+
+        .board-approvals summary::after,
+        .board-card-move summary::after {
+            content: '';
+            width: 7px;
+            height: 7px;
+            margin: -3px 3px 0 0;
+            border: solid currentColor;
+            border-width: 0 1.5px 1.5px 0;
+            transform: rotate(45deg);
+        }
+
+        .board-approvals[open] summary::after,
+        .board-card-move[open] summary::after {
+            margin-top: 4px;
+            transform: rotate(225deg);
         }
 
         .board-move-options {
@@ -1342,24 +1577,110 @@
         }
 
         @media (max-width: 900px) {
+            :root {
+                --page-x: 16px;
+            }
+
+            html {
+                scroll-padding-top: 132px;
+            }
+
+            body > .container {
+                padding-top: 12px;
+            }
+
             .tenant-admin-header {
                 flex-direction: column;
+                align-items: stretch;
+                gap: var(--spacing-xs);
+                padding-bottom: var(--spacing-sm);
+            }
+
+            .tenant-admin-header h1 {
+                font-size: 1.4rem;
+            }
+
+            .admin-actions {
+                margin: 0 -12px;
+            }
+
+            /* Auf dem Handy bleibt die Spaltenwahl stehen, nicht die Leiste. */
+            .console-bar {
+                position: static;
+                display: grid;
+                grid-template-columns: minmax(0, 1fr);
+                margin-bottom: var(--spacing);
+            }
+
+            /* Der auslaufende Rand zeigt, dass es weitergeht. Der Innenabstand
+               rückt den letzten Reiter daraus hervor. */
+            .tenant-admin-tabs {
+                margin: -2px 0;
+                padding: 2px 36px 2px 2px;
+                overflow-x: auto;
+                scroll-padding-inline: 2px 36px;
+                scrollbar-width: none;
+                -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent);
+                mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent);
+            }
+
+            .tenant-tab {
+                padding: 0 9px;
+                font-size: 0.9rem;
+            }
+
+            .tenant-tab.is-active {
+                box-shadow: 0 0 0 1px var(--hairline);
+            }
+
+            .board-filters {
+                gap: 6px;
+            }
+
+            .board-filters label {
+                flex: 1 1 0;
+                flex-direction: column;
+                align-items: stretch;
+                gap: 3px;
+                min-width: 0;
+                font-size: 0.75rem;
+                text-indent: 8px;
+            }
+
+            /* 1rem, damit iOS beim Antippen nicht zoomt. */
+            .board-filters select {
+                width: 100%;
+                font-size: 1rem;
+                text-indent: 0;
             }
 
             .board-switcher {
                 display: grid;
                 grid-auto-flow: column;
                 grid-auto-columns: minmax(0, 1fr);
-                gap: var(--spacing-xs);
-                padding: var(--spacing-xs);
-                border-radius: var(--radius-md);
-                background: var(--background-alt);
+                gap: 2px;
+                padding: 5px;
             }
 
             /* Sechs Spalten passen auf dem Handy nicht in eine Reihe. */
             .board-switcher:has(> :nth-child(6)) {
                 grid-auto-flow: row;
                 grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+
+            .board-card.board-approval {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .board-approval-actions {
+                flex-direction: column-reverse;
+                align-items: stretch;
+                gap: 0;
+            }
+
+            .board-approval-actions .board-text-link {
+                align-self: flex-start;
             }
 
             .board-switch {
@@ -1370,7 +1691,7 @@
                 min-height: 48px;
                 padding: var(--spacing-xs) 0;
                 border: none;
-                border-radius: var(--radius-sm);
+                border-radius: 14px;
                 background: transparent;
                 color: var(--text-secondary);
                 font: inherit;
@@ -1380,9 +1701,9 @@
             }
 
             .board-switch.is-active {
-                background: var(--surface);
+                background: #FFFFFF;
                 color: var(--text-primary);
-                box-shadow: var(--shadow-sm);
+                box-shadow: 0 0 0 1px var(--hairline), 0 2px 6px -1px rgba(38, 32, 46, 0.16);
             }
 
             .board-columns {
@@ -1396,11 +1717,24 @@
 
             .board-column.is-current {
                 display: grid;
+                padding: 0;
+                border: 0;
+                background: none;
+                box-shadow: none;
             }
 
             /* Name und Anzahl stehen schon im Umschalter. */
-            .board-column-head {
+            .board-column .board-column-head {
                 display: none;
+            }
+        }
+
+        /* Im Querformat nähme die Spaltenwahl zu viel Höhe weg. */
+        @media (max-width: 900px) and (min-height: 500px) {
+            .board-switcher {
+                position: sticky;
+                top: 8px;
+                z-index: 20;
             }
         }
     </style>
@@ -1421,7 +1755,7 @@
                 <a id="platformAdminLink" class="secondary-btn is-hidden" href="/super-admin.html" title="Zur Betreiber-Konsole">Platform Admin</a>
                 <a id="publicBoardLink" class="secondary-btn" href="/" title="Öffentliches Board dieses Tenants öffnen">Board ansehen</a>
                 <button id="logoutBtn" class="secondary-btn" type="button" title="Admin-Login auf diesem Gerät löschen">Abmelden</button>
-                <button id="refreshBtn" class="primary-btn" type="button" title="Tenant-Daten neu laden">Neu laden</button>
+                <button id="refreshBtn" class="secondary-btn" type="button" title="Tenant-Daten neu laden">Neu laden</button>
             </div>
         </header>
 
@@ -1439,14 +1773,30 @@
             <button id="dismissOnboardingBtn" class="secondary-btn" type="button">Ausblenden</button>
         </section>
 
-        <nav class="tenant-admin-tabs" id="tenantTabs" aria-label="Workspace-Bereiche">
-            <button type="button" class="tenant-tab is-active" data-action="switch-view" data-view="entries">Einträge</button>
-            <button type="button" class="tenant-tab" data-action="switch-view" data-view="board">Board</button>
-            <button type="button" class="tenant-tab" data-action="switch-view" data-view="releases">Releases</button>
-            <button type="button" class="tenant-tab" data-action="switch-view" data-view="boards">Boards</button>
-            <button type="button" class="tenant-tab" data-action="switch-view" data-view="team">Team</button>
-            <button type="button" class="tenant-tab" data-action="switch-view" data-view="settings">Einstellungen</button>
-        </nav>
+        <div class="console-bar">
+            <nav class="tenant-admin-tabs" id="tenantTabs" aria-label="Workspace-Bereiche">
+                <button type="button" class="tenant-tab is-active" data-action="switch-view" data-view="entries">Einträge</button>
+                <button type="button" class="tenant-tab" data-action="switch-view" data-view="board">Board</button>
+                <button type="button" class="tenant-tab" data-action="switch-view" data-view="releases">Releases</button>
+                <button type="button" class="tenant-tab" data-action="switch-view" data-view="boards">Boards</button>
+                <button type="button" class="tenant-tab" data-action="switch-view" data-view="team">Team</button>
+                <button type="button" class="tenant-tab" data-action="switch-view" data-view="settings">Einstellungen</button>
+            </nav>
+            <div class="board-filters">
+                <label>
+                    Board
+                    <select id="boardAppFilter">
+                        <option value="">Alle</option>
+                    </select>
+                </label>
+                <label>
+                    Label
+                    <select id="boardLabelFilter">
+                        <option value="">alle</option>
+                    </select>
+                </label>
+            </div>
+        </div>
 
         <main class="tenant-admin-views">
             <section class="tenant-view is-active" data-view="entries">
@@ -1500,28 +1850,19 @@
             </section>
 
             <section class="tenant-view" data-view="board">
-                <div class="tenant-admin-panel">
-                    <div class="tenant-admin-panel-body tenant-filter-bar">
-                        <label>
-                            Board
-                            <select id="boardAppFilter">
-                                <option value="">Alle</option>
-                            </select>
-                        </label>
-                        <label>
-                            Label
-                            <select id="boardLabelFilter">
-                                <option value="">alle</option>
-                            </select>
-                        </label>
-                    </div>
-                </div>
                 <div id="boardFeedback" class="board-feedback is-hidden">
                     <button type="button" id="feedbackFetchBtn" class="board-text-link is-hidden">Feedback holen</button>
                     <p id="feedbackUnapproved" class="is-hidden"></p>
                     <p id="feedbackResult" class="is-hidden" role="status"></p>
                 </div>
                 <p id="boardPending" class="board-pending is-hidden" role="status"></p>
+                <details id="boardApprovals" class="board-approvals is-hidden" open>
+                    <summary class="board-column-head" data-focus="approvals">
+                        <span>Wartet auf deine Freigabe</span>
+                        <span id="boardApprovalsCount" class="board-column-count"></span>
+                    </summary>
+                    <div id="boardApprovalsList" class="board-approvals-list"></div>
+                </details>
                 <div id="boardSwitcher" class="board-switcher" role="group" aria-label="Spalte wählen"></div>
                 <div id="boardColumns" class="board-columns">
                     <div class="tenant-empty">Lade Einträge...</div>

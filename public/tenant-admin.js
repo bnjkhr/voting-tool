@@ -221,7 +221,10 @@ class TenantAdminApp {
             section.classList.toggle('is-active', section.dataset.view === target);
         });
         document.querySelectorAll('#tenantTabs [data-action="switch-view"]').forEach(tab => {
-            tab.classList.toggle('is-active', tab.dataset.view === target);
+            const active = tab.dataset.view === target;
+            tab.classList.toggle('is-active', active);
+            // Auf dem Handy steht er sonst womöglich außerhalb der Reihe.
+            if (active) tab.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
         });
 
         if (window.location.hash !== `#${target}`) {
@@ -741,7 +744,7 @@ class TenantAdminApp {
             const unlink = event.target.closest('[data-action="unlink-card"]');
             if (unlink) this.unlinkCard(unlink.dataset.id);
         });
-        columns.addEventListener('click', event => {
+        const publicActions = event => {
             // Der zweite Klick eines Doppelklicks träfe womöglich schon den
             // neuen Knopf, den die Antwort an dieselbe Stelle gesetzt hat.
             const publish = event.target.closest('[data-action="publish-card"]');
@@ -750,7 +753,9 @@ class TenantAdminApp {
             if (discard) this.discardCard(discard.dataset.id);
             const test = event.target.closest('[data-action="test-card"]');
             if (test) this.setPublicTest(test.dataset.id);
-        });
+        };
+        columns.addEventListener('click', publicActions);
+        document.getElementById('boardApprovalsList').addEventListener('click', publicActions);
         columns.addEventListener('dragstart', event => {
             const card = event.target.closest('[data-board-card]');
             if (!card) return;
@@ -1287,7 +1292,7 @@ ${this.escapeHtml(draft[field])}</textarea>
             this.renderBoard();
             // Der Fokus ging beim Sperren verloren: zurück auf die Karte.
             if (hadFocus && !this.boardFocusKey()) {
-                this.focusBoard(`${action}:${suggestionId}`, `card:${suggestionId}`);
+                this.focusBoard(`${action}:${suggestionId}`, 'approvals', `card:${suggestionId}`);
             }
         }
     }
@@ -1296,8 +1301,46 @@ ${this.escapeHtml(draft[field])}</textarea>
         return this.feedback.links.find(entry => entry.suggestionId === suggestionId);
     }
 
-    // Wartende Änderung und „Im Test“ unter der öffentlichen Zeile. Höchstens ein
-    // gefüllter Knopf je Karte, alles andere sind Textlinks.
+    // Öffentliche Aktion als Knopf, gesperrt, solange für das Ticket eine läuft.
+    publicActionButton(item, action, className, label) {
+        const id = this.escapeHtml(item.id);
+        const disabled = this.publishingCards.has(item.id) ? ' disabled' : '';
+        return `<button type="button" class="${className}" data-action="${action}-card"
+                    data-id="${id}" data-focus="${action}:${id}"${disabled}>${label}</button>`;
+    }
+
+    // Alles, was auf den Klick des Owners wartet, gebündelt über den Spalten.
+    // Die Filter gelten hier nicht, damit nichts Wartendes untergeht.
+    renderApprovals(colors) {
+        const isOwner = this.canPublishPublic();
+        const waiting = window.BoardModel.waitingApprovals(this.suggestions, this.feedback.links, { isOwner });
+        document.getElementById('boardApprovals').classList.toggle('is-hidden', waiting.length === 0);
+        document.getElementById('boardApprovalsCount').textContent = waiting.length;
+
+        const labels = { publish: 'Übernehmen', publish_mail: 'Übernehmen und Mail senden' };
+        document.getElementById('boardApprovalsList').innerHTML = waiting.map(item => {
+            const line = window.BoardModel.pendingLine(this.feedbackLink(item.id), { isOwner });
+            const badge = (text, className = '') => (text
+                ? `<span class="tenant-badge${className}">${this.escapeHtml(text)}</span>`
+                : '');
+            return `
+            <article class="board-card board-approval" data-approval="${this.escapeHtml(item.id)}">
+                <div class="board-approval-text">
+                    <span class="board-card-title">${this.escapeHtml(item.title)}</span>
+                    <span class="tenant-badges">${badge(item.ticketNumber)}${badge(item.app?.name, this.boardTagClass(item.appId, colors))}</span>
+                    <p>${this.escapeHtml(line.text)}</p>
+                    ${line.error ? `<p class="board-card-pending-error">${this.escapeHtml(line.error)}</p>` : ''}
+                </div>
+                <div class="board-approval-actions">
+                    ${line.canDiscard ? this.publicActionButton(item, 'discard', 'board-text-link', 'Verwerfen') : ''}
+                    ${this.publicActionButton(item, 'publish', 'primary-btn', labels[line.action])}
+                </div>
+            </article>`;
+        }).join('');
+    }
+
+    // Wartende Änderung und „Im Test“ unter der öffentlichen Zeile. Was der Owner
+    // freigeben kann, bedient er oben im Bündel; die Karte nennt nur den Stand.
     renderPublicActions(item) {
         const link = this.feedbackLink(item.id);
         const line = window.BoardModel.pendingLine(link, { isOwner: this.canPublishPublic() });
@@ -1306,19 +1349,12 @@ ${this.escapeHtml(draft[field])}</textarea>
             && !(line?.action && link.pendingStatus === 'im Test');
         if (!line && !test) return '';
 
-        const id = this.escapeHtml(item.id);
-        const disabled = this.publishingCards.has(item.id) ? ' disabled' : '';
-        const button = (action, className, label) => `<button type="button" class="${className}" data-action="${action}-card"
-                    data-id="${id}" data-focus="${action}:${id}"${disabled}>${label}</button>`;
-        const labels = { publish: 'Übernehmen', publish_mail: 'Übernehmen und Mail senden' };
-
         return `
             <div class="board-card-pending">
                 ${line ? `<p>${this.escapeHtml(line.text)}</p>` : ''}
-                ${line?.error ? `<p class="board-card-pending-error">${this.escapeHtml(line.error)}</p>` : ''}
-                ${line?.action ? button('publish', 'primary-btn', labels[line.action]) : ''}
-                ${line?.canDiscard ? button('discard', 'board-text-link', 'Verwerfen') : ''}
-                ${test ? button('test', 'board-text-link', 'Öffentlich auf Im Test setzen') : ''}
+                ${line?.error && !line.action ? `<p class="board-card-pending-error">${this.escapeHtml(line.error)}</p>` : ''}
+                ${line?.canDiscard && !line.action ? this.publicActionButton(item, 'discard', 'board-text-link', 'Verwerfen') : ''}
+                ${test ? this.publicActionButton(item, 'test', 'board-text-link', 'Öffentlich auf Im Test setzen') : ''}
             </div>
         `;
     }
@@ -1472,6 +1508,7 @@ ${this.escapeHtml(draft[field])}</textarea>
 
         const draggable = this.canManageWorkspace() && window.matchMedia(TenantAdminApp.WIDE_BOARD).matches;
         const colors = window.BoardModel.boardColorSlots(this.apps);
+        this.renderApprovals(colors);
         const canCreate = this.canCreateTickets();
         columns.innerHTML = shown.map(({ key, label: name }) => {
             const { items, total } = board.columns[key];

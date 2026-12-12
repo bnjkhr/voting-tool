@@ -1,4 +1,5 @@
 // Rendert den Entwurf: echte Konsolenseite, erfundene Daten, darüber glas.css.
+// Passt zum Stand vor dem Einbau (Commit cd7649e), danach stehen Leiste und Optik in public/tenant-admin.html.
 // Aufruf: PLAYWRIGHT=<pfad zu playwright-core> node render.js  (public/ liegt auf Port 8099)
 const fs = require('fs'), path = require('path');
 const { chromium } = require(process.env.PLAYWRIGHT);
