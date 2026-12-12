@@ -308,8 +308,8 @@ class AdminApp {
             ];
 
             // Priority color
-            const priorityColors = { niedrig: '#3b82f6', mittel: '#f59e0b', hoch: '#f97316', kritisch: '#ef4444' };
-            const pColor = priorityColors[suggestion.priority] || '#6b7280';
+            const priorityColors = { niedrig: '#1D55A0', mittel: '#8A5A00', hoch: '#A8410C', kritisch: '#B91C1C' };
+            const pColor = priorityColors[suggestion.priority] || '#4B5563';
 
             // Release options for this suggestion's app (only planned/in-progress)
             const appReleases = (this.releases || []).filter(r =>
@@ -788,7 +788,7 @@ class AdminApp {
         const commentsDiv = document.getElementById(`comments-${suggestionId}`);
 
         let html = `
-            <div style="background: var(--border-light); padding: 12px; border-radius: 8px; margin-bottom: 12px;">
+            <div style="background: var(--background-alt); padding: 12px; border-radius: 8px; margin-bottom: 12px;">
                 <h5 style="margin: 0 0 8px 0; font-size: 0.9rem;">Neuer Kommentar</h5>
                 <textarea
                     id="comment-text-${suggestionId}"
@@ -828,8 +828,8 @@ class AdminApp {
             comments.forEach(comment => {
                 const authorBadge = comment.authorType === 'user'
                     ? '<span style="background: #0f766e; color: white; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;">USER</span>'
-                    : '<span style="background: var(--primary-color); color: white; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;">ADMIN</span>';
-                const statusColors = { pending: '#f59e0b', approved: '#10b981', rejected: '#64748b' };
+                    : '<span style="background: var(--accent-strong); color: white; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;">ADMIN</span>';
+                const statusColors = { pending: '#8A5A00', approved: '#047857', rejected: '#475569' };
                 const statusLabels = { pending: 'Wartet auf Freigabe', approved: 'Freigegeben', rejected: 'Abgelehnt' };
                 const statusBadge = comment.authorType === 'user'
                     ? `<span style="background: ${statusColors[comment.approvalStatus] || '#64748b'}; color: white; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;">${statusLabels[comment.approvalStatus] || comment.approvalStatus}</span>`

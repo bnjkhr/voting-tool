@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
-    <meta name="theme-color" content="#FFFFFF">
+    <meta name="theme-color" content="#ECEBEE">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Admin">
@@ -14,8 +14,6 @@
     <style>
         .admin-header {
             padding: var(--spacing-xl) 0 var(--spacing-lg) 0;
-            margin-bottom: var(--spacing-xl);
-            border-bottom: 1px solid var(--border);
         }
 
         .admin-header h1 {
@@ -38,9 +36,9 @@
             align-items: center;
             margin: 0 0 var(--spacing-xl);
             padding: var(--spacing-lg);
-            border: 1px solid color-mix(in srgb, var(--warning-color, #f59e0b) 38%, var(--border));
-            border-radius: var(--radius-md);
-            background: color-mix(in srgb, var(--warning-color, #f59e0b) 10%, var(--surface));
+            border-radius: var(--radius-xl);
+            background: #FFF6E0;
+            box-shadow: var(--card-shadow);
         }
 
         .legacy-admin-notice h2 {
@@ -92,29 +90,31 @@
             top: var(--spacing-lg);
             max-height: calc(100vh - (var(--spacing-lg) * 2));
             overflow-y: auto;
-            padding-right: 2px;
+            /* Platz für die Kartenschatten, die der Scrollbereich sonst abschneidet. */
+            margin: -2px -6px;
+            padding: 2px 6px 16px;
             overscroll-behavior: contain;
         }
 
-        .todo-stack { background: var(--surface); border: 1px solid var(--primary-color); border-radius: var(--radius-md); margin-bottom: var(--spacing-lg); overflow: hidden; }
+        .todo-stack { padding: var(--spacing-sm); background: var(--panel); border: 1px solid var(--panel-edge); border-radius: var(--radius-xl); box-shadow: var(--panel-shadow); margin-bottom: var(--spacing-lg); }
         .todo-stack[hidden] { display: none; }
-        .todo-stack-head { display: flex; justify-content: space-between; align-items: center; gap: var(--spacing-sm); padding: var(--spacing-md) var(--spacing-lg); background: var(--primary-color); color: #fff; }
-        .todo-stack-head span { font-size: 0.8rem; opacity: 0.9; }
-        .todo-stack-body { display: grid; gap: var(--spacing-sm); padding: var(--spacing-md); }
-        .todo-card { border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--spacing-md); display: grid; gap: var(--spacing-sm); }
+        .todo-stack-head { display: flex; justify-content: space-between; align-items: center; gap: var(--spacing-sm); padding: var(--spacing-sm) var(--spacing-sm) var(--spacing); }
+        .todo-stack-head span { color: var(--text-secondary); font-size: 0.82rem; }
+        .todo-stack-body { display: grid; gap: var(--spacing-sm); }
+        .todo-card { background: var(--surface); box-shadow: var(--card-shadow); border-radius: var(--radius-md); padding: var(--spacing-md); display: grid; gap: var(--spacing-sm); }
         .todo-card h4 { margin: 0; font-size: 1rem; }
         .todo-card-actions { display: flex; gap: var(--spacing-sm); flex-wrap: wrap; }
         .todo-card-actions button { flex: 1 1 auto; min-height: 44px; }
-        details.management-section > summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-family: var(--font-heading); font-weight: 700; font-size: 1rem; padding: var(--spacing-md) var(--spacing-lg); background: var(--background-alt); }
+        details.management-section > summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-family: var(--font-heading); font-weight: 700; font-size: 1rem; padding: var(--spacing-md) var(--spacing-lg); }
         details.management-section > summary::-webkit-details-marker { display: none; }
         details.management-section > summary::after { content: '▸'; color: var(--text-secondary); }
         details.management-section[open] > summary::after { content: '▾'; }
-        details.management-section[open] > summary { border-bottom: 1px solid var(--border); }
+        details.management-section[open] > summary { border-bottom: 1px solid var(--border-light); }
 
         .management-section {
+            border-radius: var(--radius-xl);
             background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-md);
+            box-shadow: var(--card-shadow);
             overflow: hidden;
         }
 
@@ -127,9 +127,8 @@
             font-weight: 700;
             font-size: 1rem;
             padding: var(--spacing-md) var(--spacing-lg);
-            background: var(--background-alt);
             margin: 0;
-            border-bottom: 1px solid var(--border);
+            border-bottom: 1px solid var(--border-light);
         }
 
         .management-section > h3 {
@@ -137,9 +136,8 @@
             font-weight: 700;
             font-size: 1rem;
             padding: var(--spacing-md) var(--spacing-lg);
-            background: var(--background-alt);
             margin: 0;
-            border-bottom: 1px solid var(--border);
+            border-bottom: 1px solid var(--border-light);
         }
 
         .suggestion-item {
@@ -298,7 +296,7 @@
 
         .modal-content {
             background: var(--surface);
-            border-radius: var(--radius-lg);
+            border-radius: var(--radius-xl);
             padding: var(--spacing-xl);
             max-width: 480px;
             width: 90%;
@@ -350,8 +348,8 @@
 
         .stat-card {
             background: var(--surface);
-            border: 1px solid var(--border);
             border-radius: var(--radius-md);
+            box-shadow: var(--card-shadow);
             padding: var(--spacing-md) var(--spacing-md) var(--spacing);
             text-align: left;
         }
@@ -380,21 +378,26 @@
             align-items: center;
             gap: 5px;
             padding: 3px 9px;
-            border-radius: var(--radius-full);
+            border-radius: 7px;
             font-size: 0.72rem;
             font-weight: 600;
             line-height: 1.4;
-            color: var(--admin-pill-color, var(--text-secondary));
-            background: color-mix(in srgb, var(--admin-pill-color, var(--text-secondary)) 12%, var(--label-bg-mix));
-            border: 1px solid color-mix(in srgb, var(--admin-pill-color, var(--text-secondary)) 22%, transparent);
+            color: var(--text-secondary);
+            background: var(--badge);
             white-space: nowrap;
+        }
+
+        /* Die Farbe steht im Punkt, der Text bleibt dunkel und damit lesbar. */
+        .admin-pill[style]::before {
+            content: '';
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--admin-pill-color);
         }
 
         .admin-pill--ticket {
             font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
-            background: var(--surface);
-            border-color: var(--border);
-            color: var(--text-muted);
             letter-spacing: 0.02em;
         }
 
@@ -414,7 +417,8 @@
         }
 
         .suggestion-item.is-resolved {
-            opacity: 0.55;
+            --text-muted: var(--text-secondary);
+            opacity: 0.8;
         }
 
         .suggestion-title-line {
@@ -422,7 +426,13 @@
             align-items: center;
             gap: 8px;
             margin-bottom: 4px;
+            /* Platz für die Knöpfe oben rechts. */
+            padding-right: 32px;
             flex-wrap: wrap;
+        }
+
+        .is-pending .suggestion-title-line {
+            padding-right: 124px;
         }
 
         .suggestion-title-line h4 {
@@ -461,7 +471,7 @@
 
         .admin-select {
             padding: 5px 26px 5px 10px;
-            border: 1px solid var(--border);
+            border: 1px solid var(--control-line);
             border-radius: var(--radius);
             background: var(--surface);
             color: var(--text-primary);
@@ -519,9 +529,8 @@
             gap: 4px;
             font-size: 0.72rem;
             padding: 2px 4px 2px 9px;
-            border-radius: var(--radius-full);
-            background: var(--surface);
-            border: 1px solid var(--border);
+            border-radius: 7px;
+            background: var(--badge);
             color: var(--text-secondary);
         }
 
@@ -544,10 +553,10 @@
         .admin-add-label-btn {
             font-size: 0.72rem;
             padding: 2px 9px;
-            border: 1px dashed var(--border);
+            border: 1px dashed var(--control-line);
             background: transparent;
             color: var(--text-muted);
-            border-radius: var(--radius-full);
+            border-radius: 7px;
             cursor: pointer;
             font-family: var(--font-body);
             font-weight: 600;
@@ -629,13 +638,12 @@
         }
 
         .admin-actions .secondary-btn--accent {
-            border-color: color-mix(in srgb, var(--primary-color) 35%, transparent);
-            color: var(--primary-color);
+            color: var(--accent-strong);
         }
 
         .admin-actions .secondary-btn--accent:hover {
             background: var(--primary-light);
-            color: var(--primary-hover);
+            color: var(--accent-strong);
         }
 
         .admin-back-link {
@@ -710,7 +718,7 @@
             font-family: 'JetBrains Mono', 'SF Mono', monospace;
             font-size: 0.7rem;
             color: var(--text-muted);
-            background: var(--background-alt);
+            background: var(--badge);
             padding: 1px 6px;
             border-radius: var(--radius-sm);
             font-weight: 600;
@@ -764,7 +772,8 @@
                 position: static;
                 max-height: none;
                 overflow: visible;
-                padding-right: 0;
+                margin: 0;
+                padding: 0;
             }
 
             .stat-card {
@@ -842,7 +851,7 @@
         }
     </style>
 </head>
-<body>
+<body class="has-backdrop">
     <div class="container">
         <header class="admin-header">
             <h1>Legacy Admin Dashboard</h1>
