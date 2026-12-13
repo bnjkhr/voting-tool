@@ -25,9 +25,10 @@ test('Landing nutzt dieselben Glaswerte wie das Board', () => {
   assert.equal(landing['--accent'], 'var(--accent-strong)');
 });
 
-test('Landing bleibt ohne Glas lesbar', () => {
+test('Landing bleibt ohne Glas lesbar (Kopfzeile und erster Bildschirm sind flach, ohne Glas und Verlauf)', () => {
   const css = read('landing.css');
-  assert.match(css, /\.nav \.nav-inner \{[^}]*\bbackground: var\(--glass\);[^}]*\bbackdrop-filter: var\(--glass-filter\);/);
+  assert.doesNotMatch(css, /\.nav \.nav-inner \{[^}]*backdrop-filter/);
+  assert.doesNotMatch(css, /body::before/);
   assert.match(css, /@supports not \([^{]*backdrop-filter[^{]*\{\s*:root \{ --glass: var\(--glass-solid\); \}/);
   assert.match(css, /prefers-reduced-transparency: reduce\) \{\s*:root \{\s*--glass: var\(--glass-solid\);\s*--glass-filter: none;\s*--backdrop: none;/);
 });

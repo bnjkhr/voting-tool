@@ -3,6 +3,8 @@
    Glasoptik entsprechen style.css (tests/landing-glas.test.js vergleicht sie). */
 
 :root {
+    /* linker Rand des ersten Bildschirms; ab 1440 px bleibt der Text mittig gefasst */
+    --rand: max(56px, calc((100vw - 1440px) / 2 + 56px));
     --ink: #1A1A1A;
     --ink-hover: #000000;
 
@@ -87,16 +89,6 @@ body {
     text-rendering: optimizeLegibility;
 }
 
-/* Farbe hinter dem Glas: steht fest, ohne Bewegung. */
-body::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background: var(--backdrop);
-}
-
 a { color: inherit; text-decoration: none; }
 
 img { max-width: 100%; display: block; }
@@ -153,29 +145,40 @@ img { max-width: 100%; display: block; }
 .btn-ghost { background: transparent; color: var(--secondary); padding: 10px 14px; }
 .btn-ghost:hover { color: var(--text); }
 .btn-lg { padding: 15px 28px; font-size: 1.05rem; }
+/* Nebenaktion: schlichter Textlink ohne Rahmen (Trefferfläche ≥ 44 px) */
+.textlink {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 5px;
+}
+.textlink:hover { text-decoration-thickness: 2px; }
+
+/* Tastaturfokus: immer sichtbar */
+a:focus-visible, button:focus-visible, summary:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
+}
+.cta-inner a:focus-visible { outline-color: #fff; }
 
 /* ---------- Nav ---------- */
+/* Schlichte Kopfzeile über der linken Hälfte des ersten Bildschirms: kein Glas, kein Knopf. */
 .nav {
-    position: sticky;
-    top: 0;
+    position: absolute;
+    top: 0; left: 0;
+    width: 51.5%;
     z-index: 50;
-    padding: 12px 24px 0;
 }
-/* Schwebende Glasleiste */
 .nav .nav-inner {
     position: relative;
-    padding: 0 10px 0 20px;
-    border: 1px solid var(--glass-edge);
-    border-radius: var(--radius-lg);
-    background: var(--glass);
-    -webkit-backdrop-filter: var(--glass-filter);
-    backdrop-filter: var(--glass-filter);
-    box-shadow: var(--glass-shadow);
+    height: 84px;
+    padding: 0 40px 0 var(--rand);
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    height: 60px;
-    gap: clamp(10px, 1.8vw, 24px);
+    gap: 22px;
 }
 .brand {
     display: inline-flex;
@@ -184,20 +187,22 @@ img { max-width: 100%; display: block; }
     font-weight: 700;
     font-size: 1.2rem;
     letter-spacing: -0.01em;
+    margin-right: auto;
 }
 .brand .logo {
-    width: 26px; height: 26px;
-    border-radius: 7px;
+    width: 27px; height: 27px;
+    border-radius: 8px;
     background: var(--accent);
     display: inline-flex; align-items: center; justify-content: center;
     color: #fff; flex-shrink: 0;
 }
-.nav-menu { display: contents; }
-.nav-links { display: flex; align-items: center; gap: clamp(12px, 1.7vw, 28px); white-space: nowrap; }
-.nav-links a { color: var(--secondary); font-weight: 500; font-size: 0.95rem; transition: color 0.15s ease; }
+.nav-links { display: flex; align-items: center; gap: 22px; white-space: nowrap; }
+.nav-links a {
+    display: inline-flex; align-items: center; min-height: 44px;
+    color: var(--secondary); font-weight: 500; font-size: 0.95rem; transition: color 0.15s ease;
+}
 .nav-links a:hover { color: var(--text); }
-.nav-actions { display: flex; align-items: center; gap: clamp(0px, 0.7vw, 10px); }
-.nav-toggle { display: none; background: none; border: 0; cursor: pointer; color: var(--text); padding: 8px; }
+.nav-toggle { display: none; background: none; border: 0; cursor: pointer; color: var(--text); padding: 10px; margin-right: -10px; }
 
 /* ---------- Section rhythm ---------- */
 section { padding: 84px 0; }
@@ -220,48 +225,59 @@ h2 { font-size: clamp(1.7rem, 3.4vw, 2.4rem); }
 h3 { font-size: 1.2rem; }
 .section-head p { color: var(--secondary); font-size: 1.1rem; margin-top: 14px; }
 
-/* ---------- Hero ---------- */
-.hero { padding: 72px 0 64px; text-align: center; }
-.hero h1 {
-    font-size: clamp(2.2rem, 5.4vw, 3.4rem);
-    max-width: 820px;
-    margin: 0 auto;
+/* ---------- Hero: Text links, Beispiel-Board groß auf Markenorange rechts ---------- */
+.hero {
+    position: relative;
+    padding: 0;
+    min-height: clamp(720px, 100svh, 920px);
+    display: grid;
+    grid-template-columns: 51.5% 1fr;
 }
+.hero-text {
+    padding: 84px 24px 72px var(--rand);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+}
+.hero h1 {
+    font-size: clamp(34px, calc((51.5vw - var(--rand) - 24px) / 9.9), 58px);
+    line-height: 1.08;
+    letter-spacing: -0.025em;
+    hyphens: none;
+    -webkit-hyphens: none;
+}
+.hero h1 span { display: block; white-space: nowrap; }
 .hero .subline {
-    max-width: 620px;
-    margin: 22px auto 0;
+    max-width: 470px;
+    margin: 24px 0 34px;
     font-size: 1.18rem;
     color: var(--secondary);
 }
-.hero-ctas {
-    display: flex;
-    gap: 12px;
-    justify-content: center;
-    flex-wrap: wrap;
-    margin-top: 34px;
-}
+.hero-ctas { display: flex; align-items: center; gap: 28px; }
+.hero-ctas .btn-lg { min-height: 60px; padding: 0 34px; font-size: 1.125rem; border-radius: 14px; }
 .trust {
     display: flex;
-    gap: 10px 22px;
-    justify-content: center;
     flex-wrap: wrap;
-    margin-top: 28px;
+    margin-top: 26px;
     color: var(--secondary);
-    font-size: 0.92rem;
-    font-weight: 500;
+    font-size: 0.875rem;
 }
-.trust span { display: inline-flex; align-items: center; gap: 7px; }
-.trust svg { color: var(--success); flex-shrink: 0; }
+.trust span + span::before { content: "·"; margin: 0 0.5em; }
+.hero-feld {
+    background: var(--accent-strong);
+    display: grid;
+    place-items: center;
+    padding: 48px 0;
+}
 
+/* ---------- Board preview mockup (im ersten Bildschirm) ---------- */
 /* ---------- Board preview mockup ---------- */
-.preview { padding-top: 24px; }
 .board-card {
-    max-width: 900px;
-    margin: 0 auto;
-    background: rgba(255, 255, 255, 0.5);
-    border: 1px solid var(--glass-edge);
-    border-radius: 24px;
-    box-shadow: var(--glass-shadow);
+    width: clamp(min(380px, 100% - 40px), 76%, 560px);
+    background: #F4F4F7;
+    border-radius: 25px;
+    box-shadow: 0 24px 48px -24px rgba(0, 0, 0, 0.35);
     overflow: hidden;
 }
 .board-topbar {
@@ -282,7 +298,7 @@ h3 { font-size: 1.2rem; }
     border-radius: var(--radius-full);
 }
 .board-body { padding: 22px; }
-.board-tabs { display: flex; gap: 4px; margin-bottom: 14px; padding: 4px; border-radius: var(--radius-md); background: rgba(255, 255, 255, 0.5); }
+.board-tabs { display: flex; gap: 4px; margin-bottom: 14px; padding: 4px; border-radius: var(--radius-md); background: rgba(255, 255, 255, 0.6); }
 .board-tab {
     flex: 1;
     font-family: inherit;
@@ -295,7 +311,10 @@ h3 { font-size: 1.2rem; }
 .board-tab:hover { color: var(--text); }
 .board-tab.active { color: var(--text); background: var(--tab-active); box-shadow: var(--tab-shadow); }
 
-.board-panel[hidden] { display: none; }
+/* Alle Panels teilen sich eine Zelle: die Karte springt beim Umschalten nicht in der Höhe. */
+.board-panels { display: grid; }
+.board-panel { grid-area: 1 / 1; }
+.board-panel[hidden] { display: block; visibility: hidden; }
 
 .board-item {
     display: flex;
@@ -543,33 +562,33 @@ h3 { font-size: 1.2rem; }
 .footer-links a:hover { color: var(--text); }
 .footer-copy { color: var(--secondary); font-size: 0.9rem; }
 
-/* ---------- Cookie-/Speicher-Hinweis ---------- */
+/* ---------- Cookie-/Speicher-Hinweis: schlichter Text, keine eigene Karte ---------- */
 .cookie-banner {
     position: fixed;
-    left: 20px; right: 20px; bottom: 20px;
-    max-width: 440px;
+    left: 0; bottom: 0;
+    width: min(100%, 51.5vw);
     z-index: 60;
-    background: var(--surface);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--card-shadow), var(--shadow-lg);
-    padding: 18px 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
+    background: var(--bg);
+    padding: 14px 40px 18px var(--rand);
 }
 .cookie-banner[hidden] { display: none; }
-.cookie-text { font-size: 0.9rem; color: var(--secondary); line-height: 1.5; }
-.cookie-text a { color: var(--accent); font-weight: 600; }
-.cookie-text a:hover { text-decoration: underline; }
-.cookie-banner .btn { align-self: flex-start; }
-@media (min-width: 560px) {
-    .cookie-banner {
-        flex-direction: row;
-        align-items: center;
-        max-width: 640px;
-    }
-    .cookie-banner .btn { align-self: auto; flex-shrink: 0; }
+.cookie-text { font-size: 0.8125rem; color: var(--secondary); line-height: 1.5; }
+.cookie-text a { text-decoration: underline; text-underline-offset: 2px; }
+.cookie-ack {
+    position: relative;
+    font: inherit;
+    font-weight: 600;
+    color: var(--text);
+    background: none;
+    border: 0;
+    padding: 0;
+    margin-left: 0.5em;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2px;
 }
+/* größere Trefferfläche, Aussehen bleibt klein */
+.cookie-ack::after { content: ""; position: absolute; inset: -14px -10px; }
 
 /* ---------- Motion: Hero-Entrance + Scroll-Reveal (reduced-motion-sicher) ---------- */
 @media (prefers-reduced-motion: no-preference) {
@@ -596,55 +615,63 @@ h3 { font-size: 1.2rem; }
     .deepdive { grid-template-columns: 1fr; gap: 28px; margin-bottom: 52px; }
     .deepdive.reverse .dd-visual { order: 0; }
     .grid-pricing { grid-template-columns: 1fr; }
-    .nav { padding: 12px 12px 0; }
-    .nav-menu { display: none; }
-    .nav-toggle { display: inline-flex; }
-    .nav.open .nav-menu {
-        display: flex;
-        position: absolute;
-        top: 68px; left: 0; right: 0;
-        flex-direction: column;
-        gap: 16px;
-        background: var(--surface);
-        border-radius: var(--radius-lg);
-        box-shadow: var(--card-shadow), var(--shadow-lg);
-        padding: 12px 20px 18px;
-    }
-    .nav.open .nav-links {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-    }
-    .nav.open .nav-links a { padding: 10px 0; }
-    .nav.open .nav-actions {
-        display: flex;
-        flex-direction: column;
-        align-items: stretch;
-        gap: 10px;
-    }
-    .nav.open .nav-actions .btn { width: 100%; }
     section { padding: 60px 0; }
     .roadmap-cols { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 480px) {
-    .hero-ctas .btn, .price-card .btn { width: 100%; }
-    .hero-ctas { flex-direction: column; }
+    .price-card .btn { width: 100%; }
     .board-body { padding: 14px; }
     .board-item { flex-wrap: nowrap; }
 }
 
-/* ---------- Sprungmarken: Ziel beginnt unter der schwebenden Leiste ---------- */
-#vorschau { scroll-margin-top: 64px; }
-@media (max-width: 860px) {
-    #funktionen, #api-ki, #preise { scroll-margin-top: 24px; }
+/* Schmale Kopfzeile: Menü hinter dem Burger (ab hier reicht der Platz links nicht mehr für die Links) */
+@media (max-width: 1099px) {
+    .nav-menu { display: none; }
+    .nav-toggle { display: inline-flex; }
+    .nav.open .nav-menu {
+        display: block;
+        position: absolute;
+        top: 72px; left: 12px; right: 12px;
+        background: var(--surface);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--card-shadow), var(--shadow-lg);
+        padding: 8px 20px 12px;
+    }
+    .nav.open .nav-links { flex-direction: column; align-items: stretch; gap: 0; }
+    .nav.open .nav-links a { min-height: 48px; }
 }
+
+/* Gestapelt (Handy, Tablet hochkant): Text, darunter die Markenfläche mit dem Board */
+@media (max-width: 899px) {
+    .nav { width: 100%; }
+    .nav .nav-inner { height: 68px; padding: 0 clamp(20px, 5vw, 40px); }
+    .hero { display: block; min-height: 0; }
+    .hero-text { padding: 76px clamp(20px, 5vw, 40px) 24px; }
+    .hero h1 { font-size: clamp(28px, 8.9vw, 52px); }
+    .hero .subline { font-size: 1rem; line-height: 1.45; margin: 12px 0 16px; }
+    .hero-ctas { flex-direction: column; align-items: stretch; gap: 2px; width: 100%; max-width: 560px; }
+    .hero-ctas .btn-lg { justify-content: center; min-height: 54px; }
+    .hero-ctas .textlink { justify-content: center; }
+    .trust { display: none; }
+    .hero-feld { border-radius: 28px 28px 0 0; padding: 18px 0 48px; }
+    .board-card { border-radius: 22px; }
+    .cookie-banner {
+        width: 100%;
+        padding: 10px 20px 12px;
+        box-shadow: 0 -1px 0 var(--hairline);
+    }
+    .cookie-text { font-size: 0.78125rem; line-height: 1.45; }
+}
+
+/* ---------- Sprungmarken: Ziel beginnt unter der schwebenden Leiste ---------- */
+#funktionen, #api-ki, #preise { scroll-margin-top: 24px; }
 
 /* ---------- Kontrastmodus: Schatten entfallen dort, also echte Kanten ---------- */
 @media (forced-colors: active) {
     .btn-secondary, .eyebrow, .board-tab, .board-item, .vote-pill svg, .chip, .tag,
     .release-card, .feature-card, .feature-icon, .step, .roadmap-card, .why-icon, .cap-icon,
-    .price-card, .faq-list, .cookie-banner, .nav.open .nav-menu { border: 1px solid; }
+    .price-card, .faq-list, .nav.open .nav-menu { border: 1px solid; }
     .board-tab.active { outline: 2px solid Highlight; }
 }
 
