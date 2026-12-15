@@ -9275,8 +9275,9 @@ app.post('/api/admin/tenants/:tenantSlug/feedback/links/:suggestionId/test', req
 app.post('/api/v1/suggestions/:suggestionId/public-test', requireApiKey(['suggestions:status']), rateLimitByApiKey(60000, 60), handleApiPublicTest);
 
 // Teilen-Link (RL-033): ein Board eines privaten Workspaces, nur lesend. Der
-// Token steht in keinem Log und nur einmal in der Antwort aufs Erzeugen; die
-// Datenbank kennt nur seinen Hash.
+// Token steht nur einmal in der Antwort aufs Erzeugen, die Datenbank kennt nur
+// seinen Hash. Die App loggt ihn nicht; als Teil der Adresse steht er aber in
+// den Zugriffslogs des Hosters.
 const SHARE_ONLY_PRIVATE = 'Teilen-Links gibt es nur in privaten Workspaces.';
 const SHARE_LINK_FAILED = 'Der Teilen-Link ließ sich nicht ändern.';
 

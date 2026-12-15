@@ -12,7 +12,7 @@
     // Zurück in den Tab holt höchstens alle 5 Sekunden neu.
     const REFRESH_AFTER_MS = 5000;
 
-    // --- reine Funktionen (getestet in tests/shared-board.test.js) ---
+    // --- reine Funktionen (getestet in tests/board-share.test.js) ---
 
     function openCount(board) {
         return OPEN_COLUMNS.reduce((sum, key) => sum + board.columns[key].total, 0);
