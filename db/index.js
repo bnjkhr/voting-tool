@@ -21,4 +21,5 @@ module.exports = {
   billing: require('./billing'),
   provisioning: require('./provisioning'),
   feedback: require('./feedback'),
+  boardShareLinks: require('./board-share-links'),
 };

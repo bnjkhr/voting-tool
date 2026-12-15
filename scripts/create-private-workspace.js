@@ -11,7 +11,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { parseArgs } = require('util');
-const { LEGACY_TENANT_SLUG, parseSlugParam } = require('../api/tenant-utils');
+const { LEGACY_TENANT_SLUG, RESERVED_TENANT_SLUGS, parseSlugParam } = require('../api/tenant-utils');
 const { normalizeInviteEmail } = require('../api/team-utils');
 const { parseBoards } = require('../lib/private-workspace');
 const { provisionPrivateWorkspace } = require('../db/provisioning');
@@ -56,6 +56,9 @@ function readInput(argv) {
   const slug = parseSlugParam(values.slug);
   if (!slug || slug !== values.slug || slug === LEGACY_TENANT_SLUG) {
     throw new Error('--slug fehlt oder ist ungültig (Kleinbuchstaben, Ziffern, Bindestriche; nicht "legacy").');
+  }
+  if (RESERVED_TENANT_SLUGS.includes(slug)) {
+    throw new Error(`--slug "${slug}" ist reserviert.`);
   }
   const name = (values.name || '').trim();
   if (!name) throw new Error('--name fehlt.');

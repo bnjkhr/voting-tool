@@ -285,11 +285,11 @@ async function startApp() {
     } catch {
       // HTML-Antworten bleiben nur als Text verfügbar.
     }
-    return { status: response.status, text, body: json };
+    return { status: response.status, text, body: json, headers: response.headers };
   }
 
   const close = () => new Promise((resolve) => server.close(resolve));
-  return { request, close };
+  return { request, close, base };
 }
 
 module.exports = {

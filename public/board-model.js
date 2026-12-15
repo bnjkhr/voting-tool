@@ -205,7 +205,7 @@
     }
 
     const api = {
-        COLUMNS, DEFERRED_STATUS, LATER_STATUS, DEFERRED_COLUMN, columnsFor, deferredStatusFor, columnFor, statusFor, needsConfirm, buildBoard, publicLine, unapprovedSummary,
+        COLUMNS, HIDDEN_STATUSES, DEFERRED_STATUS, LATER_STATUS, DEFERRED_COLUMN, columnsFor, deferredStatusFor, columnFor, statusFor, needsConfirm, buildBoard, publicLine, unapprovedSummary,
         pendingLine, waitingApprovals, testAction, boardColorSlots,
     };
 

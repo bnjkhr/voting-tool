@@ -1,0 +1,309 @@
+/* Teilen-Link (RL-033): schreibgeschützte Ansicht eines Boards. Die Regeln für
+   Spalten, Karten und Umschalter folgen dem Board der Konsole
+   (tenant-admin.html), damit beide gleich aussehen. */
+
+body > .container.share-page {
+    max-width: calc(2400px + 2 * 32px);
+    padding: 20px 32px 40px;
+}
+
+.share-head {
+    margin-bottom: 20px;
+}
+
+.share-head h1 {
+    margin: 0;
+    font-size: 2rem;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+}
+
+.share-head p {
+    margin: 4px 0 0;
+    color: var(--text-secondary);
+}
+
+/* Ohne die Regel verliert `hidden` gegen display aus den Klassen. */
+.share-page [hidden] {
+    display: none !important;
+}
+
+.share-notice {
+    margin: 0 0 16px;
+    padding: 10px 14px;
+    border-radius: var(--radius-md);
+    background: #FBE7B8;
+    color: #5C4300;
+    font-size: 0.9rem;
+}
+
+.share-notice button {
+    margin-left: 8px;
+    padding: 10px 4px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.share-state {
+    color: var(--text-secondary);
+}
+
+.share-card {
+    max-width: 520px;
+    margin: 12vh auto 0;
+    padding: 28px;
+    border-radius: var(--radius-xl);
+    background: var(--surface);
+    box-shadow: var(--card-shadow);
+    text-align: center;
+}
+
+.share-card h1,
+.share-card h2 {
+    margin: 0 0 8px;
+    color: var(--text-primary);
+    font-size: 1.25rem;
+    letter-spacing: -0.01em;
+}
+
+.share-card p {
+    margin: 0 0 16px;
+}
+
+.share-card p:last-child {
+    margin-bottom: 0;
+}
+
+.share-foot {
+    margin-top: 32px;
+    color: var(--text-secondary);
+    font-size: 0.82rem;
+    text-align: center;
+}
+
+.share-page :is(button, summary):focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 1px;
+}
+
+/* Spalten */
+.board-switcher {
+    display: none;
+}
+
+.board-columns {
+    display: grid;
+    gap: var(--spacing);
+    align-items: start;
+}
+
+.board-column {
+    min-width: 0;
+    padding: var(--spacing-sm);
+    border: 1px solid var(--panel-edge);
+    border-radius: var(--radius-xl);
+    background: var(--panel);
+    box-shadow: var(--panel-shadow);
+    display: grid;
+    gap: var(--spacing-sm);
+    align-content: start;
+}
+
+.board-column-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--spacing-sm);
+    margin: 0;
+    padding: 4px 4px 2px 8px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+.board-column-count {
+    min-width: 28px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.8);
+    font-size: 0.8rem;
+    font-weight: 400;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.board-column-note {
+    margin: 0;
+    padding: var(--spacing-xs) var(--spacing-sm);
+    color: var(--text-secondary);
+    font-size: 0.82rem;
+}
+
+/* Eine volle Spalte zeigt mehrere Karten nebeneinander (--sub, 1 bis 3). */
+.board-cards {
+    display: grid;
+    grid-template-columns: repeat(var(--sub, 1), minmax(0, 1fr));
+    gap: var(--spacing-sm);
+    align-items: start;
+}
+
+/* Aufgeklappt bekommt die Karte die ganze Breite der Spalte. */
+.board-card:has(.board-card-details[open]) {
+    grid-column: 1 / -1;
+}
+
+.board-card {
+    min-width: 0;
+    padding: 10px var(--spacing) 10px;
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: var(--card-shadow);
+    overflow-wrap: anywhere;
+}
+
+.board-card summary {
+    display: grid;
+    align-content: start;
+    gap: var(--spacing-sm);
+    min-height: 44px;
+    border-radius: var(--radius-sm, 8px);
+    list-style: none;
+    cursor: pointer;
+}
+
+.board-card summary::-webkit-details-marker {
+    display: none;
+}
+
+.board-card-title {
+    font-size: 0.92rem;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.board-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.board-badge {
+    padding: 3px 7px;
+    border-radius: 7px;
+    background: var(--badge);
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+.board-badge.board-priority-kritisch {
+    background: #BF2F2F;
+    color: #FFFFFF;
+}
+
+.board-badge.board-priority-hoch {
+    background: #FBE7B8;
+    color: #5C4300;
+}
+
+.board-card-description {
+    margin: var(--spacing-sm) 0 0;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+}
+
+@media (min-width: 901px) {
+    .board-columns {
+        grid-template-columns: var(--share-columns, none);
+        max-width: calc(var(--share-units, 4) * 380px);
+        /* Unter 180 px je Spalte wird gescrollt statt gestaucht. */
+        overflow-x: auto;
+        margin: -1px;
+        padding: 1px;
+    }
+}
+
+@media (max-width: 900px) {
+    body > .container.share-page {
+        padding: 20px 16px 32px;
+    }
+
+    .share-head h1 {
+        font-size: 1.75rem;
+    }
+
+    .board-switcher {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        gap: 2px;
+        padding: 5px;
+        margin-bottom: var(--spacing-md);
+    }
+
+    /* Mehr als drei Spalten passen nicht in eine Reihe. */
+    .board-switcher:has(> :nth-child(4)) {
+        grid-auto-flow: row;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .board-switch {
+        display: grid;
+        justify-items: center;
+        align-content: center;
+        min-width: 0;
+        min-height: 48px;
+        padding: var(--spacing-xs) 0;
+        border: none;
+        border-radius: 14px;
+        background: transparent;
+        color: var(--text-secondary);
+        font: inherit;
+        font-size: 0.8rem;
+        line-height: 1.3;
+        cursor: pointer;
+    }
+
+    .board-switch.is-active {
+        background: var(--tab-active);
+        color: var(--text-primary);
+        box-shadow: var(--tab-shadow);
+    }
+
+    .board-columns {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .board-column {
+        display: none;
+    }
+
+    .board-column.is-current {
+        display: grid;
+        padding: 0;
+        border: 0;
+        background: none;
+        box-shadow: none;
+    }
+
+    /* Name und Anzahl stehen schon im Umschalter. */
+    .board-column.is-current .board-column-head {
+        display: none;
+    }
+
+    .board-cards {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .share-card {
+        margin-top: 6vh;
+    }
+}
