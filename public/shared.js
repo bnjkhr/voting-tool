@@ -6,9 +6,6 @@
     const TOKEN_PATH = /^\/t\/([A-Za-z0-9_-]{43})\/?$/;
     // Diese Spalten zählen als offen; fertig und zurückgestellt nicht.
     const OPEN_COLUMNS = ['offen', 'arbeit', 'test', 'wartet'];
-    // So viele Karten gehören auf eine Spalte der Breite 1, 2 oder 3.
-    const CARDS_PER_UNIT = 6;
-    const MIN_UNIT_WIDTH = 180;
     // Zurück in den Tab holt höchstens alle 5 Sekunden neu.
     const REFRESH_AFTER_MS = 5000;
 
@@ -37,25 +34,10 @@
         return `${open} ${stand}`;
     }
 
-    // Je mehr Spalten, desto schmaler dürfen die einzelnen werden: Bei fünf oder
-    // mehr bleibt jede bei einer Karte Breite.
-    function maxUnitsFor(columnCount) {
-        if (columnCount <= 2) return 3;
-        return columnCount <= 4 ? 2 : 1;
-    }
-
-    // Wie viele Kartenbreiten eine Spalte bekommt (1 bis 3).
-    function unitsFor(cardCount, columnCount) {
-        return Math.min(maxUnitsFor(columnCount), Math.max(1, Math.ceil(cardCount / CARDS_PER_UNIT)));
-    }
-
-    function layoutFor(counts) {
-        const units = counts.map(count => unitsFor(count, counts.length));
-        return {
-            units,
-            total: units.reduce((sum, unit) => sum + unit, 0),
-            template: units.map(unit => `minmax(${unit * MIN_UNIT_WIDTH}px, ${unit}fr)`).join(' '),
-        };
+    // Ein Kanban-Board zeigt immer alle Schritte, auch leere. Nur „Zurückgestellt“
+    // ist kein Schritt und erscheint erst, wenn dort etwas liegt.
+    function visibleColumns(columns, board, deferredKey) {
+        return columns.filter(({ key }) => key !== deferredKey || board.columns[key].total > 0);
     }
 
     function cardKey(ticket) {
@@ -67,7 +49,7 @@
         return tickets.map(ticket => ({ ...ticket, approved: true, appId: '', labels: [] }));
     }
 
-    const api = { openCount, standLabel, subtitle, unitsFor, layoutFor, cardKey, toItems };
+    const api = { openCount, standLabel, subtitle, visibleColumns, cardKey, toItems };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (typeof document === 'undefined') return;
 
@@ -117,14 +99,17 @@
         summary.dataset.focus = `card:${key}`;
         summary.append(el('span', 'board-card-title', ticket.title));
 
+        // Titel, Nummer mit Priorität und Release haben je ihren festen Platz:
+        // Zugeklappt ist so jede Karte gleich hoch (siehe shared.css).
         const badges = el('span', 'board-badges');
         if (ticket.ticketNumber) badges.append(el('span', 'board-badge', ticket.ticketNumber));
         if (ticket.priority) {
             const known = ticket.priority === 'kritisch' || ticket.priority === 'hoch';
             badges.append(el('span', `board-badge${known ? ` board-priority-${ticket.priority}` : ''}`, ticket.priority));
         }
-        if (ticket.release) badges.append(el('span', 'board-badge', ticket.release));
-        summary.append(badges);
+        const release = el('span', 'board-card-release');
+        if (ticket.release) release.append(el('span', 'board-badge', ticket.release));
+        summary.append(badges, release);
 
         details.append(summary, el('p', 'board-card-description', ticket.description || 'Keine Beschreibung.'));
         card.append(details);
@@ -132,13 +117,17 @@
     }
 
     function shownColumns() {
-        return Model.columnsFor(true).filter(({ key }) => state.board.columns[key].total > 0);
+        return visibleColumns(Model.columnsFor(true), state.board, Model.DEFERRED_COLUMN);
+    }
+
+    function hasTickets() {
+        return Object.values(state.board.columns).some(({ total }) => total > 0);
     }
 
     // Nur der Text; die Karten bleiben unberührt, wenn sich die Daten nicht geändert haben.
     function renderSubtitle() {
         if (!state.board || !state.loadedAt) return;
-        $('shareSubtitle').textContent = subtitle(openCount(state.board), shownColumns().length > 0, state.loadedAt);
+        $('shareSubtitle').textContent = subtitle(openCount(state.board), hasTickets(), state.loadedAt);
     }
 
     function renderBoard() {
@@ -148,11 +137,13 @@
         renderSubtitle();
         document.title = `${state.name} – Roadlight`;
 
-        if (shown.length === 0) {
+        if (!hasTickets()) {
             show('shareEmpty');
             return;
         }
-        if (!shown.some(({ key }) => key === state.column)) state.column = shown[0].key;
+        if (!shown.some(({ key }) => key === state.column)) {
+            state.column = shown.find(({ key }) => board.columns[key].total > 0).key;
+        }
 
         const switcher = $('shareSwitcher');
         switcher.replaceChildren(...shown.map(({ key, label }) => {
@@ -165,11 +156,9 @@
         }));
         switcher.hidden = false;
 
-        const layout = layoutFor(shown.map(({ key }) => board.columns[key].items.length));
         const columns = $('shareColumns');
-        columns.style.setProperty('--share-columns', layout.template);
-        columns.style.setProperty('--share-units', String(layout.total));
-        columns.replaceChildren(...shown.map(({ key, label }, index) => {
+        columns.style.setProperty('--share-count', String(shown.length));
+        columns.replaceChildren(...shown.map(({ key, label }) => {
             const { items, total } = board.columns[key];
             const section = el('section', 'board-column');
             section.dataset.column = key;
@@ -178,9 +167,9 @@
             head.append(el('span', '', label), el('span', 'board-column-count', String(total)));
 
             const cards = el('div', 'board-cards');
-            cards.style.setProperty('--sub', String(layout.units[index]));
             cards.append(...items.map(renderCard));
             section.append(head, cards);
+            if (total === 0) section.append(el('p', 'board-column-note', 'Keine Aufgaben'));
             if (total > items.length) {
                 section.append(el('p', 'board-column-note', `Zu sehen sind die letzten ${items.length}.`));
             }
