@@ -4,7 +4,8 @@ const fs = require('fs');
 const path = require('path');
 
 // Feste, nicht-datei-basierte Präfixe, die niemals ein Tenant-Board sein dürfen.
-const NON_FILE_RESERVED = ['api', 'fonts'];
+// `t`: Teilen-Link (/t/:token), eine eigene Route vor diesem Fallback.
+const NON_FILE_RESERVED = ['api', 'fonts', 't'];
 
 // Reservierte erste Pfadsegmente = Namen aller ausgelieferten HTML-Seiten
 // (aus public/, einmalig zur Ladezeit) plus die festen Präfixe oben. Dadurch

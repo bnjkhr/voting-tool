@@ -2,6 +2,7 @@ const { DEFAULT_TICKET_PREFIX } = require('../lib/ticket-number');
 const {
   ACTIVE_TENANT_STATUS,
   LEGACY_TENANT_ID,
+  RESERVED_TENANT_SLUGS,
   buildAppSlug,
   buildTenantSlug,
   parseSlugParam,
@@ -43,6 +44,10 @@ function buildTenantProvisionConfig(options = {}) {
 
   if (tenantSlug === LEGACY_TENANT_ID) {
     throw new Error('The legacy tenant cannot be provisioned through SaaS provisioning.');
+  }
+
+  if (RESERVED_TENANT_SLUGS.includes(tenantSlug)) {
+    throw new Error(`The workspace slug "${tenantSlug}" is reserved.`);
   }
 
   const appName = cleanName(options.appName, `${tenantName} Board`);

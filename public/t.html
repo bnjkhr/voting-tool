@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
+    <meta name="theme-color" content="#FFFFFF">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <title>Geteiltes Board – Roadlight</title>
+    <link rel="stylesheet" href="/fonts/fonts.css">
+    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/shared.css">
+</head>
+<body class="has-backdrop">
+    <div class="container share-page">
+        <header class="share-head" id="shareHead" hidden>
+            <h1 id="shareTitle"></h1>
+            <p id="shareSubtitle"></p>
+        </header>
+
+        <p class="share-notice" id="shareNotice" role="status" hidden></p>
+
+        <main id="shareMain" aria-busy="true">
+            <p class="share-state" id="shareLoading" role="status">Board wird geladen …</p>
+
+            <section class="share-state share-card" id="shareInvalid" hidden>
+                <h1>Dieser Link ist nicht mehr gültig.</h1>
+                <p>Bitte den Absender um einen neuen Link.</p>
+            </section>
+
+            <section class="share-state share-card" id="shareError" hidden>
+                <h1 id="shareErrorTitle">Das Board ließ sich nicht laden.</h1>
+                <p id="shareErrorText">Prüfe deine Verbindung und versuche es noch einmal.</p>
+                <button class="primary-btn" type="button" id="shareRetry">Erneut versuchen</button>
+            </section>
+
+            <section class="share-state share-card" id="shareEmpty" hidden>
+                <h2>Hier ist noch nichts zu sehen.</h2>
+                <p>Sobald Aufgaben im Board stehen, erscheinen sie an dieser Stelle.</p>
+            </section>
+
+            <div class="board-switcher" id="shareSwitcher" role="group" aria-label="Spalte wählen" hidden></div>
+            <div class="board-columns" id="shareColumns"></div>
+        </main>
+
+        <footer class="share-foot">Geteilt mit Roadlight</footer>
+    </div>
+
+    <script src="/board-model.js"></script>
+    <script src="/shared.js"></script>
+</body>
+</html>

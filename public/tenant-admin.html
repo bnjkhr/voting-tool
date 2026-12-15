@@ -484,6 +484,81 @@
             color: var(--text-primary);
         }
 
+        /* Teilen-Link (RL-033) */
+        .tenant-share-box {
+            display: grid;
+            gap: 10px;
+            margin-top: 4px;
+            padding: 14px;
+            border-radius: var(--radius-md);
+            background: var(--background-alt);
+        }
+
+        .tenant-share-box p,
+        .tenant-share-note {
+            margin: 0;
+            color: var(--text-secondary);
+            font-size: 0.88rem;
+        }
+
+        .tenant-share-box strong {
+            font-size: 0.95rem;
+        }
+
+        .tenant-share-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .tenant-share-url {
+            flex: 1 1 260px;
+            min-width: 0;
+            padding: 11px 12px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: var(--surface);
+            color: var(--text-primary);
+            /* 16 px, damit iOS beim Antippen nicht zoomt. */
+            font: inherit;
+            font-size: 1rem;
+        }
+
+        .tenant-share-link {
+            min-height: 44px;
+            padding: 10px 4px;
+            border: 0;
+            background: none;
+            color: var(--text-secondary);
+            font: inherit;
+            font-size: 0.88rem;
+            text-decoration: underline;
+            text-underline-offset: 3px;
+            cursor: pointer;
+        }
+
+        .tenant-share-link:hover {
+            color: var(--text-primary);
+        }
+
+        .tenant-share-box :is(button, input):focus-visible,
+        .tenant-board-item .tenant-share-row :is(button, input):focus-visible {
+            outline: 2px solid var(--primary-color);
+            outline-offset: 1px;
+        }
+
+        .tenant-share-row .btn-small {
+            min-height: 44px;
+        }
+
+        @media (max-width: 600px) {
+            .tenant-share-row .primary-btn {
+                width: 100%;
+                min-height: 44px;
+            }
+        }
+
         .tenant-board-meta {
             display: flex;
             flex-wrap: wrap;

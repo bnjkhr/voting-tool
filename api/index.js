@@ -31,6 +31,7 @@ const {
   LEGACY_TENANT_ID,
   MEMBER_TENANT_STATUSES,
   PRIVATE_TENANT_STATUS,
+  RESERVED_TENANT_SLUGS,
   buildAppSlug,
   getTenantId,
   parseSlugParam,
@@ -72,6 +73,9 @@ const {
 } = require('./api-key-utils');
 const { shouldServeAppShell, isBoardDeepLinkQuery, isLegacyBoardHost } = require('./spa-fallback');
 const { allowBoardEmbedding } = require('../lib/frame-policy');
+const {
+  isShareToken, buildSharedBoard, applyShareHeaders, applySharePageHeaders,
+} = require('../lib/board-share');
 const { canonicalLoginRedirect } = require('../lib/canonical-login-host');
 const { buildBoardMeta, injectBoardMeta, requestOrigin } = require('../lib/og-meta');
 const { formatTicketNumber } = require('../lib/ticket-number');
@@ -3614,6 +3618,10 @@ function buildTenantSettingsUpdate(body = {}, tenant = {}, defaultBoard = null) 
 
   if (tenant.legacy && workspaceSlug !== LEGACY_TENANT_ID) {
     throw new Error('Legacy workspace slug cannot be changed');
+  }
+
+  if (RESERVED_TENANT_SLUGS.includes(workspaceSlug) && workspaceSlug !== (tenant.slug || tenant.id)) {
+    throw new Error(`The workspace slug "${workspaceSlug}" is reserved.`);
   }
 
   const boardName = cleanTenantSettingText(
@@ -9265,6 +9273,96 @@ app.post('/api/admin/tenants/:tenantSlug/feedback/links/:suggestionId/publish', 
 app.post('/api/admin/tenants/:tenantSlug/feedback/links/:suggestionId/discard', requireTenantAccess(['owner']), rateLimit(60000, 20), handleFeedbackDiscard);
 app.post('/api/admin/tenants/:tenantSlug/feedback/links/:suggestionId/test', requireTenantAccess(['owner', 'admin']), rateLimit(60000, 20), handleFeedbackPublicTest);
 app.post('/api/v1/suggestions/:suggestionId/public-test', requireApiKey(['suggestions:status']), rateLimitByApiKey(60000, 60), handleApiPublicTest);
+
+// Teilen-Link (RL-033): ein Board eines privaten Workspaces, nur lesend. Der
+// Token steht nur einmal in der Antwort aufs Erzeugen, die Datenbank kennt nur
+// seinen Hash. Die App loggt ihn nicht; als Teil der Adresse steht er aber in
+// den Zugriffslogs des Hosters.
+const SHARE_ONLY_PRIVATE = 'Teilen-Links gibt es nur in privaten Workspaces.';
+const SHARE_LINK_FAILED = 'Der Teilen-Link ließ sich nicht ändern.';
+
+function shareEnabled(tenant) {
+  return usePostgres() && tenant.status === 'private';
+}
+
+// Das Board muss zum Workspace gehören, sonst kennt der Pfad es nicht.
+async function findShareBoard(tenant, appId) {
+  const board = await repos.apps.findById(String(appId));
+  return board && board.tenantId === tenant.id ? board : null;
+}
+
+app.get('/api/admin/tenants/:tenantSlug/share-links', requireTenantAccess(), async (req, res) => {
+  try {
+    if (!shareEnabled(req.adminTenant)) return res.status(409).json({ error: SHARE_ONLY_PRIVATE });
+    res.json({ links: await repos.boardShareLinks.listByTenant(req.adminTenant.id) });
+  } catch (error) {
+    console.error('Error reading share links:', error.message);
+    res.status(500).json({ error: 'Failed to read share links' });
+  }
+});
+
+// Erzeugen und Ersetzen sind derselbe Schritt: Der neue Link macht den alten
+// ungültig. Der Klartext steht nur in dieser Antwort.
+app.put('/api/admin/tenants/:tenantSlug/apps/:appId/share-link', requireTenantAccess(['owner', 'admin']), rateLimit(60000, 10, new Map()), async (req, res) => {
+  try {
+    const tenant = req.adminTenant;
+    if (!shareEnabled(tenant)) return res.status(409).json({ error: SHARE_ONLY_PRIVATE });
+    if (!(await findShareBoard(tenant, req.params.appId))) return res.status(404).json({ error: 'Board not found' });
+
+    const token = buildInviteToken();
+    const saved = await repos.boardShareLinks.replace({
+      appId: String(req.params.appId),
+      tenantId: tenant.id,
+      tokenHash: buildInviteTokenHash(token),
+      createdBy: req.tenantAuth.user?.id || null,
+    });
+    if (!saved) return res.status(404).json({ error: 'Board not found' });
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ path: `/t/${token}`, sharedSince: saved.sharedSince, token });
+  } catch (error) {
+    console.error('Error creating share link:', error.message);
+    res.status(500).json({ error: SHARE_LINK_FAILED });
+  }
+});
+
+app.delete('/api/admin/tenants/:tenantSlug/apps/:appId/share-link', requireTenantAccess(['owner', 'admin']), rateLimit(60000, 10, new Map()), async (req, res) => {
+  try {
+    const tenant = req.adminTenant;
+    if (!shareEnabled(tenant)) return res.status(409).json({ error: SHARE_ONLY_PRIVATE });
+    if (!(await findShareBoard(tenant, req.params.appId))) return res.status(404).json({ error: 'Board not found' });
+
+    await repos.boardShareLinks.remove(String(req.params.appId), tenant.id);
+    res.json({ removed: true });
+  } catch (error) {
+    console.error('Error removing share link:', error.message);
+    res.status(500).json({ error: SHARE_LINK_FAILED });
+  }
+});
+
+// Öffentlich, allein über den Token aufgelöst. Falsch, ersetzt, beendet,
+// falsch geformt, gesperrter Workspace oder Firestore: dieselbe Antwort.
+// Die Header stehen vor dem Limit, damit auch die 429 nichts im Cache lässt.
+const sharedReadLimit = rateLimit(60000, 60, new Map());
+app.get('/api/shared/:token', (req, res, next) => { applyShareHeaders(res); next(); }, sharedReadLimit, async (req, res) => {
+  const notFound = () => res.status(404).json({ error: 'Not found' });
+  try {
+    if (!usePostgres() || !isShareToken(req.params.token)) return notFound();
+    const shared = await repos.boardShareLinks.readByTokenHash(buildInviteTokenHash(req.params.token));
+    if (!shared) return notFound();
+    res.json(buildSharedBoard(shared));
+  } catch (error) {
+    console.error('Error reading shared board:', error.message);
+    res.status(500).json({ error: 'Failed to read shared board' });
+  }
+});
+
+// Die Seite selbst kennt den Token nur aus der Adresse und holt die Daten über
+// die Route darüber; sie liefert deshalb für jeden Token dieselbe Hülle.
+app.get('/t/:token', (req, res) => {
+  applySharePageHeaders(res);
+  res.sendFile(path.join(__dirname, '../public/t.html'), { headers: { 'Cache-Control': 'no-store' } });
+});
 
 // SPA-Fallback: pfad-basierte Board-URLs (/{tenant}/{board}/{view}) auf die
 // öffentliche Shell mappen. Läuft NACH allen API-Routen und express.static,

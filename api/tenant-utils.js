@@ -4,6 +4,9 @@ const ACTIVE_TENANT_STATUS = 'active';
 // `private`: ohne Anmeldung wie nicht vorhanden. Öffentliche Wege verlangen
 // weiter `active`, nur angemeldete Wege lassen beide Status zu.
 const PRIVATE_TENANT_STATUS = 'private';
+// Erste Pfadsegmente, die eine Route der App belegt: Ein Workspace mit diesem
+// Slug wäre unter /{slug}/{board} nicht erreichbar. `t`: Teilen-Link (/t/:token).
+const RESERVED_TENANT_SLUGS = ['t'];
 const MEMBER_TENANT_STATUSES = [ACTIVE_TENANT_STATUS, PRIVATE_TENANT_STATUS];
 
 function normalizeSlug(value, { fallback = 'item', maxLength = 60 } = {}) {
@@ -56,6 +59,7 @@ module.exports = {
   LEGACY_TENANT_SLUG,
   MEMBER_TENANT_STATUSES,
   PRIVATE_TENANT_STATUS,
+  RESERVED_TENANT_SLUGS,
   buildAppSlug,
   buildLegacyTenantData,
   buildTenantSlug,

@@ -76,6 +76,16 @@ const OTHER_PUBLIC_ROUTES = [
     url: (ids) => `/api/invites/${ids.inviteToken}/accept`,
     body: { displayName: 'Fremd' },
   },
+  {
+    route: 'GET /api/shared/:token',
+    reason: 'Teilen-Link: löst nur über den Token auf (Hash), nie über Slug oder ID; jeder Fehlschlag ist dieselbe 404.',
+    url: () => '/api/shared/unbekannt',
+  },
+  {
+    route: 'GET /t/:token',
+    reason: 'Teilen-Link: statische Hülle ohne Daten; der Inhalt kommt erst über /api/shared/:token.',
+    url: () => '/t/unbekannt',
+  },
   { route: 'GET /api/apps', reason: LEGACY },
   { route: 'GET /api/apps/:appId/suggestions', reason: LEGACY },
   {

@@ -138,6 +138,16 @@ Wortlaut zur Freigabe, erst danach eintragen:
 
 > „Aufgaben stehen in Roadlight (MCP `roadlight-intern`). Zu Beginn `voting_list_open` fürs Projekt-Board; neue Aufgaben als Ticket anlegen; Status bei Start `in Bearbeitung`, nach Merge `im Test`, live `gelöst`. Entscheidungen bleiben in der Übergabedatei.“
 
+## 8. Teilen-Link (RL-033, Bens OK)
+
+Ein Board eines privaten Workspaces lässt sich über einen Link nur lesend zeigen. Der Link gilt, bis er ersetzt oder beendet wird.
+
+1. **Migration vor dem Merge.** `migrations/0015_board_share_links.sql` legt die Tabelle `board_share_links` an (rein additiv). Der Merge deployt sofort; ohne Tabelle schlagen die neuen Routen und die Teilen-Anzeige in der Konsole fehl. Reihenfolge wie in Abschnitt 1: erst `npm run db:migrate` gegen Prod mit Bens OK, dann mergen.
+2. **Slug `t` ist reserviert** (Pfad `/t/<Token>`). Vor dem Merge in Prod prüfen, ob schon ein Workspace mit dem Slug `t` existiert: `select id from tenants where slug = 't'`. Wenn ja, wäre dessen Adresse `/t/<Board>` betroffen.
+3. **Messen nach dem Deploy**, ohne Anmeldung: `GET /api/shared/<erfundener Token>` und `GET /t/<erfundener Token>`. Erwartet: 404 mit `{"error":"Not found"}` bzw. die Hülle mit `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`.
+4. **Link beenden ohne Konsole:** `delete from board_share_links where app_id = '<Board-ID>'` beendet genau diesen Link; `delete from board_share_links` beendet alle. Es liegt nur der Hash in der Tabelle, der Klartext lässt sich nicht wiederherstellen.
+5. **Rückweg:** Code zurücknehmen (Revert oder Rollback). Die Tabelle bleibt und schadet nicht; solange kein Code sie liest, ist kein Link erreichbar. Sollen vorhandene Links trotz Rollback sicher tot sein: Zeilen wie in Punkt 4 löschen.
+
 ## Rückweg
 
 - Code zurücknehmen (Revert auf `main` oder Rollback in Vercel). Der alte Stand behandelt den privaten Workspace als nicht aktiv und liefert ihn nicht aus.

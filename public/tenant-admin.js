@@ -37,6 +37,18 @@ class TenantAdminApp {
         this.releases = [];
         this.team = { members: [], invites: [] };
         this.apiKeys = [];
+        // Teilen-Link je Board (nur private Workspaces): appId → „geteilt seit“.
+        // Ein frisch erzeugter Link steht nur in `shareReveals` (appId → Link), bis
+        // die Seite neu lädt; der Server kennt ihn nicht im Klartext. Je Board
+        // einer, damit ein zweiter Link den ersten nicht ausblendet.
+        this.shareLinks = new Map();
+        this.shareLoaded = false;
+        this.shareLoadFailed = false;
+        this.shareReveals = new Map();
+        this.shareConfirm = null;
+        this.shareBusy = new Set();
+        this.shareNotes = new Map();
+        this.shareFocus = null;
         this.stats = null;
         this.settings = null;
         this.filters = { app: '', type: '', status: '', approval: '', release: '' };
@@ -155,9 +167,14 @@ class TenantAdminApp {
         document.getElementById('tenantBoardsList').addEventListener('click', event => {
             const trigger = event.target.closest('[data-action]');
             if (!trigger) return;
-            if (trigger.dataset.action === 'delete-board') this.askDeleteBoard(trigger);
+            if (trigger.dataset.action.startsWith('share-')) this.handleShareAction(trigger);
+            else if (trigger.dataset.action === 'delete-board') this.askDeleteBoard(trigger);
             else if (trigger.dataset.action === 'confirm-delete-board') this.deleteBoard(trigger);
             else if (trigger.dataset.action === 'cancel-delete-board') this.renderBoards();
+        });
+        // Ein Tippen ins Feld markiert den ganzen Link zum Kopieren von Hand.
+        document.getElementById('tenantBoardsList').addEventListener('focusin', event => {
+            if (event.target.matches?.('[data-share-url]')) event.target.select();
         });
         document.getElementById('releasesList').addEventListener('click', event => {
             const trigger = event.target.closest('[data-action]');
@@ -368,6 +385,7 @@ class TenantAdminApp {
         }
 
         const canManage = this.canManageWorkspace();
+        const isPrivate = this.isPrivateWorkspace();
         host.innerHTML = this.apps.map(app => {
             const publicUrl = this.boardUrl(this.tenantSlug, app.slug);
             const slug = app.slug || app.id;
@@ -377,8 +395,9 @@ class TenantAdminApp {
                     <div class="tenant-board-meta">
                         <span>${this.escapeHtml(slug)}</span>
                         <span>${this.escapeHtml(app.ticketPrefix || 'APP')}</span>
-                        <a href="${this.escapeHtml(publicUrl)}">Public Board</a>
+                        ${isPrivate ? '' : `<a href="${this.escapeHtml(publicUrl)}">Public Board</a>`}
                     </div>
+                    ${isPrivate ? this.renderShare(app, canManage) : ''}
                     ${canManage ? `
                     <div class="tenant-team-actions">
                         <button class="secondary-btn btn-small" type="button" data-action="delete-board"
@@ -388,6 +407,226 @@ class TenantAdminApp {
                 </article>
             `;
         }).join('');
+        this.applyShareFocus();
+    }
+
+    // --- Teilen-Link (RL-033) ---
+
+    formatShareDate(value) {
+        const date = this.toDate(value);
+        return date
+            ? date.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })
+            : '';
+    }
+
+    static SHARE_HINT = 'Wer den Link hat, sieht Nummer, Titel, Beschreibung, Art, Status, Priorität, Release und Datum der Tickets in diesem Board, auch der erledigten. Geschlossene, abgelehnte und nicht freigegebene Tickets bleiben ausgeblendet. Kommentare, Labels und Bilder bleiben intern.';
+
+    // Rückfrage vor Ersetzen und Beenden; gleich im Zustand „bereit“ und „geteilt“.
+    renderShareConfirm(id, kind, busy) {
+        const replace = kind === 'replace';
+        return `
+            <div class="tenant-share-confirm" role="group" aria-label="${replace ? 'Neuen Link erstellen' : 'Teilen beenden'}">
+                <p>${replace
+                    ? 'Der bisherige Link funktioniert danach nicht mehr. Wer ihn hat, sieht das Board nicht mehr.'
+                    : 'Danach kann niemand das Board mehr über den Link öffnen.'}</p>
+                <div class="tenant-share-row">
+                    <button class="secondary-btn btn-small" type="button" data-action="share-confirm" data-app-id="${id}"
+                            data-share-focus="confirm:${id}"${busy}>${replace ? 'Neuen Link erstellen' : 'Teilen beenden'}</button>
+                    <button class="tenant-share-link" type="button" data-action="share-cancel" data-app-id="${id}">Abbrechen</button>
+                </div>
+            </div>`;
+    }
+
+    renderShare(app, canManage) {
+        const id = this.escapeHtml(app.id);
+        const reveal = this.shareReveals.get(app.id);
+        const since = this.shareLinks.get(app.id);
+        const busy = this.shareBusy.has(app.id) ? ' disabled' : '';
+
+        if (reveal) {
+            const note = this.shareNotes.get(app.id);
+            const confirm = this.shareConfirm?.appId === app.id ? this.shareConfirm.kind : null;
+            return `
+                <div class="tenant-share-box" data-share-box="${id}">
+                    <strong>Link ist bereit</strong>
+                    <p>Kopiere ihn jetzt, er wird nur dieses eine Mal angezeigt.</p>
+                    <div class="tenant-share-row">
+                        <input class="tenant-share-url" type="text" readonly data-share-url data-share-focus="url:${id}"
+                               aria-label="Teilen-Link" value="${this.escapeHtml(reveal.url)}">
+                        <button class="primary-btn" type="button" data-action="share-copy" data-app-id="${id}"
+                                data-share-focus="copy:${id}">Link kopieren</button>
+                    </div>
+                    ${note ? `<p class="tenant-share-note" role="status">${this.escapeHtml(note)}</p>` : ''}
+                    ${confirm
+                        ? this.renderShareConfirm(id, confirm, busy)
+                        : `<button class="tenant-share-link" type="button" data-action="share-end" data-app-id="${id}"
+                                   data-share-focus="end:${id}">Teilen beenden</button>`}
+                </div>`;
+        }
+
+        if (since !== undefined) {
+            const confirm = this.shareConfirm?.appId === app.id ? this.shareConfirm.kind : null;
+            let actions = '';
+            if (confirm) {
+                actions = this.renderShareConfirm(id, confirm, busy);
+            } else if (canManage) {
+                actions = `
+                    <div class="tenant-share-row">
+                        <button class="secondary-btn btn-small" type="button" data-action="share-end" data-app-id="${id}"
+                                data-share-focus="end:${id}">Teilen beenden</button>
+                        <button class="tenant-share-link" type="button" data-action="share-replace" data-app-id="${id}"
+                                data-share-focus="replace:${id}">Neuen Link erstellen</button>
+                    </div>`;
+            }
+            return `
+                <div class="tenant-share-box" data-share-box="${id}">
+                    <strong>Geteilt seit ${this.escapeHtml(this.formatShareDate(since))}</strong>
+                    <p>Jeder mit dem Link kann dieses Board lesen. Link verloren? Ein neuer ersetzt den alten.</p>
+                    ${actions}
+                </div>`;
+        }
+
+        if (this.shareLoadFailed) return '<p class="tenant-share-note">Der Teilen-Stand ließ sich nicht laden.</p>';
+        if (!this.shareLoaded) return '';
+        if (!canManage) return '<p class="tenant-share-note">Dieses Board ist nicht geteilt.</p>';
+        return `
+            <div class="tenant-share-box">
+                <p>${TenantAdminApp.SHARE_HINT}</p>
+                <div class="tenant-share-row">
+                    <button class="secondary-btn btn-small" type="button" data-action="share-create" data-app-id="${id}"
+                            data-share-focus="create:${id}"${busy}>Teilen-Link erstellen</button>
+                </div>
+            </div>`;
+    }
+
+    applyShareFocus() {
+        const key = this.shareFocus;
+        if (!key) return;
+        this.shareFocus = null;
+        const node = [...document.getElementById('tenantBoardsList').querySelectorAll('[data-share-focus]')]
+            .find(candidate => candidate.dataset.shareFocus === key);
+        node?.focus();
+    }
+
+    async loadShareLinks() {
+        if (!this.isPrivateWorkspace()) return;
+        try {
+            const response = await this.adminFetch(this.tenantAdminPath('/share-links'));
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || 'Teilen-Stand konnte nicht geladen werden');
+
+            const links = new Map(result.links.map(link => [link.appId, link.sharedSince]));
+            // Ein gerade erzeugter, noch nicht kopierter Link bleibt stehen, auch
+            // wenn diese Antwort älter ist.
+            for (const [appId, reveal] of this.shareReveals) {
+                if (!links.has(appId)) links.set(appId, reveal.sharedSince);
+            }
+            this.shareLinks = links;
+            this.shareLoaded = true;
+            this.shareLoadFailed = false;
+        } catch (error) {
+            console.error('Error loading share links:', error);
+            this.shareLoadFailed = true;
+        }
+        this.renderBoards();
+    }
+
+    handleShareAction(trigger) {
+        const { action, appId } = trigger.dataset;
+        if (!this.canManageWorkspace() && action !== 'share-copy') {
+            this.showToast('Keine Berechtigung für Boards', 'error');
+            return;
+        }
+        if (action === 'share-create') this.saveShareLink(appId);
+        else if (action === 'share-copy') this.copyShareLink(appId);
+        else if (action === 'share-replace' || action === 'share-end') {
+            this.shareConfirm = { appId, kind: action === 'share-replace' ? 'replace' : 'end' };
+            this.shareFocus = `confirm:${appId}`;
+            this.renderBoards();
+        } else if (action === 'share-cancel') {
+            this.shareFocus = `${this.shareConfirm?.kind === 'end' ? 'end' : 'replace'}:${appId}`;
+            this.shareConfirm = null;
+            this.renderBoards();
+        } else if (action === 'share-confirm') {
+            if (this.shareConfirm?.appId !== appId) return;
+            if (this.shareConfirm.kind === 'replace') this.saveShareLink(appId);
+            else this.endShareLink(appId);
+        }
+    }
+
+    // Origin wie bei den Board-Links: die Konsole liegt auf app., der Link auf der Hauptdomain.
+    shareUrl(path) {
+        return `${window.location.protocol}//${window.location.host.replace(/^app\./, '')}${path}`;
+    }
+
+    // Erzeugen und Ersetzen sind für den Server derselbe Schritt.
+    async saveShareLink(appId) {
+        if (this.shareBusy.has(appId)) return;
+        this.shareBusy.add(appId);
+        this.renderBoards();
+        try {
+            const response = await this.adminFetch(
+                this.tenantAdminPath(`/apps/${encodeURIComponent(appId)}/share-link`),
+                { method: 'PUT' }
+            );
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || 'Teilen-Link konnte nicht erstellt werden');
+
+            this.shareLinks.set(appId, result.sharedSince);
+            this.shareReveals.set(appId, { url: this.shareUrl(result.path), sharedSince: result.sharedSince });
+            this.shareNotes.delete(appId);
+            this.shareConfirm = null;
+            this.shareFocus = `copy:${appId}`;
+        } catch (error) {
+            console.error('Error saving share link:', error);
+            this.showToast(error.message || 'Teilen-Link konnte nicht erstellt werden', 'error');
+        } finally {
+            this.shareBusy.delete(appId);
+            this.renderBoards();
+        }
+    }
+
+    async endShareLink(appId) {
+        if (this.shareBusy.has(appId)) return;
+        this.shareBusy.add(appId);
+        this.renderBoards();
+        try {
+            const response = await this.adminFetch(
+                this.tenantAdminPath(`/apps/${encodeURIComponent(appId)}/share-link`),
+                { method: 'DELETE' }
+            );
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || 'Teilen konnte nicht beendet werden');
+
+            this.shareLinks.delete(appId);
+            this.shareReveals.delete(appId);
+            this.shareNotes.delete(appId);
+            this.shareConfirm = null;
+            this.shareFocus = `create:${appId}`;
+            this.showToast('Teilen beendet', 'success');
+        } catch (error) {
+            console.error('Error ending share link:', error);
+            this.showToast(error.message || 'Teilen konnte nicht beendet werden', 'error');
+        } finally {
+            this.shareBusy.delete(appId);
+            this.renderBoards();
+        }
+    }
+
+    async copyShareLink(appId) {
+        const reveal = this.shareReveals.get(appId);
+        if (!reveal) return;
+        try {
+            await navigator.clipboard.writeText(reveal.url);
+            this.shareNotes.set(appId, 'Link kopiert.');
+            this.shareFocus = `copy:${appId}`;
+        } catch (error) {
+            console.error('Clipboard copy failed:', error);
+            // Das Feld bleibt markierbar: Der Link steht weiter da.
+            this.shareNotes.set(appId, 'Kopieren hat nicht geklappt. Markiere den Link und kopiere ihn von Hand.');
+            this.shareFocus = `url:${appId}`;
+        }
+        this.renderBoards();
     }
 
     async createBoard() {
@@ -432,8 +671,9 @@ class TenantAdminApp {
 
         this.settings = settings;
         this.renderSettings();
-        // Erst der Workspace-Stand entscheidet über „+ Ticket“.
+        // Erst der Workspace-Stand entscheidet über „+ Ticket“ und den Teilen-Link.
         this.renderBoard();
+        await this.loadShareLinks();
     }
 
     renderSettings() {
@@ -449,6 +689,10 @@ class TenantAdminApp {
         document.getElementById('workspaceTenantLabel').textContent = workspaceSlug;
         document.getElementById('publicBoardLink').href = this.boardUrl(workspaceSlug, board.slug);
         document.getElementById('onboardingBoardLink').href = this.boardUrl(workspaceSlug, board.slug);
+        // Ein privater Workspace hat kein öffentliches Board: Die Links führten ins 404.
+        const hasPublicBoard = !this.isPrivateWorkspace();
+        document.getElementById('publicBoardLink').classList.toggle('is-hidden', !hasPublicBoard);
+        document.getElementById('onboardingBoardLink').classList.toggle('is-hidden', !hasPublicBoard);
 
         const form = document.getElementById('workspaceSettingsForm');
         form.elements.workspaceName.value = workspaceName;
