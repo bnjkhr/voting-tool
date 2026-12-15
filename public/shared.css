@@ -144,17 +144,15 @@ body > .container.share-page {
     font-size: 0.82rem;
 }
 
-/* Eine volle Spalte zeigt mehrere Karten nebeneinander (--sub, 1 bis 3). */
+/* Kanban: eine Karte je Zeile. */
 .board-cards {
     display: grid;
-    grid-template-columns: repeat(var(--sub, 1), minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--spacing-sm);
-    align-items: start;
 }
 
-/* Aufgeklappt bekommt die Karte die ganze Breite der Spalte. */
-.board-card:has(.board-card-details[open]) {
-    grid-column: 1 / -1;
+.board-cards:empty {
+    display: none;
 }
 
 .board-card {
@@ -168,6 +166,8 @@ body > .container.share-page {
 
 .board-card summary {
     display: grid;
+    /* Ohne feste Untergrenze 0 schiebt ein langes Release die Karte auf. */
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: var(--spacing-sm);
     min-height: 44px;
@@ -184,12 +184,34 @@ body > .container.share-page {
     font-size: 0.92rem;
     font-weight: 700;
     line-height: 1.35;
+    /* Immer Platz für zwei Zeilen, damit alle Karten gleich hoch sind. */
+    min-height: 2.7em;
 }
 
-.board-badges {
+/* Zugeklappt höchstens zwei Zeilen, aufgeklappt der ganze Titel. */
+.board-card-details:not([open]) .board-card-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+}
+
+/* Nummer und Priorität, darunter das Release: je eine Zeile, auch wenn leer. */
+.board-badges,
+.board-card-release {
     display: flex;
-    flex-wrap: wrap;
     gap: 4px;
+    min-height: 1.35rem;
+}
+
+.board-card-release {
+    margin-top: -4px;
+}
+
+.board-card-details:not([open]) .board-card-release .board-badge {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .board-badge {
@@ -222,8 +244,8 @@ body > .container.share-page {
 
 @media (min-width: 901px) {
     .board-columns {
-        grid-template-columns: var(--share-columns, none);
-        max-width: calc(var(--share-units, 4) * 380px);
+        grid-template-columns: repeat(var(--share-count, 5), minmax(180px, 1fr));
+        max-width: calc(var(--share-count, 5) * 380px);
         /* Unter 180 px je Spalte wird gescrollt statt gestaucht. */
         overflow-x: auto;
         margin: -1px;
@@ -297,10 +319,6 @@ body > .container.share-page {
     /* Name und Anzahl stehen schon im Umschalter. */
     .board-column.is-current .board-column-head {
         display: none;
-    }
-
-    .board-cards {
-        grid-template-columns: minmax(0, 1fr);
     }
 
     .share-card {

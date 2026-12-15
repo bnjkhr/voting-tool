@@ -173,13 +173,10 @@ test('shared.js und board-model.js: Zähler, Singular, Stand', () => {
   assert.equal(shared.standLabel(new Date(2025, 11, 15, 9, 3), at), '15.12. 09:03 Uhr');
   assert.equal(/immer auf aktuellem Stand/.test(read('shared.js') + read('t.html')), false);
 
-  for (let columns = 1; columns <= 6; columns += 1) {
-    const layout = shared.layoutFor(Array(columns).fill(16));
-    assert.equal(layout.units.length, columns);
-    assert.ok(layout.units.every((unit) => unit >= 1 && unit <= 3));
-    assert.ok(layout.total <= Math.max(6, 2 * columns), `${columns} Spalten: Summe ${layout.total}`);
-  }
-  assert.deepEqual(shared.layoutFor([16, 5]).units, [3, 1]);
+  // Kanban: alle Schritte immer, „Zurückgestellt“ nur, wenn dort etwas liegt.
+  const keys = (statuses) => shared.visibleColumns(model.columnsFor(true), board(statuses), model.DEFERRED_COLUMN).map(({ key }) => key);
+  assert.deepEqual(keys(['offen']), ['offen', 'arbeit', 'test', 'wartet', 'fertig']);
+  assert.deepEqual(keys(['offen', 'zurückgestellt']), ['offen', 'arbeit', 'test', 'wartet', 'fertig', 'zurueck']);
 });
 
 test('Slug „shared“ bleibt frei: nur die Hülle „t“ belegt einen Namen', () => {
