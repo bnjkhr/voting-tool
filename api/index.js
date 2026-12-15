@@ -9342,9 +9342,9 @@ app.delete('/api/admin/tenants/:tenantSlug/apps/:appId/share-link', requireTenan
 
 // Öffentlich, allein über den Token aufgelöst. Falsch, ersetzt, beendet,
 // falsch geformt, gesperrter Workspace oder Firestore: dieselbe Antwort.
+// Die Header stehen vor dem Limit, damit auch die 429 nichts im Cache lässt.
 const sharedReadLimit = rateLimit(60000, 60, new Map());
-app.get('/api/shared/:token', sharedReadLimit, async (req, res) => {
-  applyShareHeaders(res);
+app.get('/api/shared/:token', (req, res, next) => { applyShareHeaders(res); next(); }, sharedReadLimit, async (req, res) => {
   const notFound = () => res.status(404).json({ error: 'Not found' });
   try {
     if (!usePostgres() || !isShareToken(req.params.token)) return notFound();
@@ -9361,7 +9361,7 @@ app.get('/api/shared/:token', sharedReadLimit, async (req, res) => {
 // die Route darüber; sie liefert deshalb für jeden Token dieselbe Hülle.
 app.get('/t/:token', (req, res) => {
   applySharePageHeaders(res);
-  res.sendFile(path.join(__dirname, '../public/shared.html'), { headers: { 'Cache-Control': 'no-store' } });
+  res.sendFile(path.join(__dirname, '../public/t.html'), { headers: { 'Cache-Control': 'no-store' } });
 });
 
 // SPA-Fallback: pfad-basierte Board-URLs (/{tenant}/{board}/{view}) auf die

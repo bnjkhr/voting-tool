@@ -56,7 +56,7 @@ async function readByTokenHash(tokenHash) {
 
   const { rows } = await query(
     `select s.ticket_number, s.type, s.title, s.description, s.status, s.priority,
-            s.created_at, r.title as release_title
+            s.created_at, s.tag_updated_at, r.title as release_title
        from suggestions s
        left join releases r
          on r.id = s.release_id and r.app_id = s.app_id and r.tenant_id = s.tenant_id
@@ -76,6 +76,7 @@ async function readByTokenHash(tokenHash) {
       priority: row.priority,
       release: row.release_title || null,
       createdAt: row.created_at,
+      tagUpdatedAt: row.tag_updated_at,
     })),
   };
 }

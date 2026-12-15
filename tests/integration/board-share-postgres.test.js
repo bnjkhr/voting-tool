@@ -184,7 +184,7 @@ suite('Teilen-Link gegen Postgres', async (t) => {
     assert.equal(res.text.includes(MARKER), false, 'kein Marker aus Labels, Kommentaren, Mail, Fingerabdruck, fremden Boards, unfreigegebenen oder versteckten Tickets');
     assert.equal(res.body.tickets.length, 3, 'nur freigegebene, sichtbare Tickets dieses Boards');
     for (const ticket of res.body.tickets) {
-      assert.deepEqual(Object.keys(ticket).sort(), ['createdAt', 'description', 'priority', 'release', 'status', 'ticketNumber', 'title', 'type']);
+      assert.deepEqual(Object.keys(ticket).sort(), ['createdAt', 'description', 'priority', 'release', 'status', 'tagUpdatedAt', 'ticketNumber', 'title', 'type']);
     }
     const first = res.body.tickets.find((x) => x.status === 'offen');
     assert.equal(first.release, 'Release Eins');
@@ -289,5 +289,47 @@ suite('Teilen-Link gegen Postgres', async (t) => {
     await query('delete from apps where id = $1', [BOARD2]);
     assert.equal(await count('select count(*) n from board_share_links where app_id = $1', [BOARD2]), 0);
     assert.equal((await read(res.body.token)).status, 404);
+  });
+
+  await t.test('Fertig: sortiert und kürzt nach dem Erledigt-Datum, nicht nach dem Anlegen', async () => {
+    const { query } = require('../../db/pool');
+    await query(`insert into apps (id, tenant_id, name, slug, ticket_prefix) values ('test_teilen_intern_a3', 'test_teilen_intern', 'Erledigt-Board', 'a3', 'ERL')`);
+    // 21 erledigte Tickets: Nummer 1 ist am ältesten angelegt, aber zuletzt erledigt.
+    for (let n = 1; n <= 21; n += 1) {
+      await query(
+        `insert into suggestions (id, tenant_id, app_id, type, title, status, priority, approved, approved_at, ticket_number, created_at, tag_updated_at)
+         values ($1, 'test_teilen_intern', 'test_teilen_intern_a3', 'ticket', $2, 'gelöst', 'mittel', true, now(), $3,
+                 now() - ($4 || ' days')::interval, now() - ($5 || ' hours')::interval)`,
+        [`test_teilen_d${n}`, `Erledigt ${String(n).padStart(2, '0')}`, `ERL-${String(n).padStart(3, '0')}`, String(100 - n), String(n === 1 ? 0 : 50 + n)]
+      );
+    }
+    const link = await create('test_teilen_intern_a3');
+    assert.equal(link.status, 200);
+    const res = await read(link.body.token);
+    assert.equal(res.body.tickets.length, 21);
+
+    globalThis.BoardModel = require('../../public/board-model');
+    const items = res.body.tickets.map((x) => ({ ...x, approved: true, appId: '', labels: [] }));
+    const fertig = globalThis.BoardModel.buildBoard(items).columns.fertig;
+    assert.equal(fertig.total, 21);
+    assert.equal(fertig.items.length, 20);
+    assert.ok(fertig.items.some((x) => x.title === 'Erledigt 01'), 'das zuletzt erledigte, am ältesten angelegte Ticket ist sichtbar');
+    assert.equal(fertig.items.some((x) => x.title === 'Erledigt 21'), false, 'das am längsten erledigte fällt heraus');
+  });
+
+  await t.test('Repository remove(): ein anderer Workspace löscht nichts', async () => {
+    const repo = require('../../db/board-share-links');
+    const { buildInviteToken, buildInviteTokenHash } = require('../../api/team-utils');
+    const hash = buildInviteTokenHash(buildInviteToken());
+    assert.ok(await repo.replace({ appId: FOREIGN_BOARD, tenantId: 'test_teilen_fremd', tokenHash: hash }));
+
+    assert.equal(await repo.remove(FOREIGN_BOARD, 'test_teilen_intern'), false);
+    assert.equal(await count('select count(*) n from board_share_links where app_id = $1', [FOREIGN_BOARD]), 1);
+    // replace() mit falschem Workspace schreibt ebenfalls nichts.
+    assert.equal(await repo.replace({ appId: FOREIGN_BOARD, tenantId: 'test_teilen_intern', tokenHash: buildInviteTokenHash('x'.repeat(43)) }), null);
+    assert.equal(await count('select count(*) n from board_share_links where app_id = $1 and token_hash = $2', [FOREIGN_BOARD, hash]), 1);
+
+    assert.equal(await repo.remove(FOREIGN_BOARD, 'test_teilen_fremd'), true);
+    assert.equal(await count('select count(*) n from board_share_links where app_id = $1', [FOREIGN_BOARD]), 0);
   });
 });

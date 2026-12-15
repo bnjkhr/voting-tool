@@ -18,12 +18,23 @@
         return OPEN_COLUMNS.reduce((sum, key) => sum + board.columns[key].total, 0);
     }
 
-    function subtitle(count, hasTickets = true) {
-        if (!hasTickets) return 'Nur zum Lesen, immer auf aktuellem Stand.';
+    const pad = number => String(number).padStart(2, '0');
+
+    // „10:05 Uhr“, bei einem Stand von einem früheren Tag mit Datum: „14.12. 10:05 Uhr“.
+    function standLabel(loadedAt, now = new Date()) {
+        const time = `${pad(loadedAt.getHours())}:${pad(loadedAt.getMinutes())} Uhr`;
+        const sameDay = loadedAt.getFullYear() === now.getFullYear()
+            && loadedAt.getMonth() === now.getMonth() && loadedAt.getDate() === now.getDate();
+        return sameDay ? time : `${pad(loadedAt.getDate())}.${pad(loadedAt.getMonth() + 1)}. ${time}`;
+    }
+
+    function subtitle(count, hasTickets, loadedAt, now = new Date()) {
+        const stand = `Nur zum Lesen, Stand ${standLabel(loadedAt, now)}.`;
+        if (!hasTickets) return stand;
         const open = count === 0
             ? 'Keine offenen Aufgaben.'
             : `${count} ${count === 1 ? 'offene Aufgabe' : 'offene Aufgaben'}.`;
-        return `${open} Nur zum Lesen, immer auf aktuellem Stand.`;
+        return `${open} ${stand}`;
     }
 
     // Je mehr Spalten, desto schmaler dürfen die einzelnen werden: Bei fünf oder
@@ -56,7 +67,7 @@
         return tickets.map(ticket => ({ ...ticket, approved: true, appId: '', labels: [] }));
     }
 
-    const api = { openCount, subtitle, unitsFor, layoutFor, cardKey, toItems };
+    const api = { openCount, standLabel, subtitle, unitsFor, layoutFor, cardKey, toItems };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     if (typeof document === 'undefined') return;
 
@@ -65,7 +76,7 @@
     const Model = globalScope.BoardModel;
     const $ = id => document.getElementById(id);
     const token = (globalScope.location.pathname.match(TOKEN_PATH) || [])[1] || '';
-    const state = { raw: '', board: null, items: [], column: '', openKeys: new Set(), fetchedAt: 0, busy: false };
+    const state = { raw: '', board: null, loadedAt: null, rateLimited: false, items: [], column: '', openKeys: new Set(), fetchedAt: 0, busy: false };
 
     function el(tag, className, text) {
         const node = document.createElement(tag);
@@ -120,11 +131,21 @@
         return card;
     }
 
+    function shownColumns() {
+        return Model.columnsFor(true).filter(({ key }) => state.board.columns[key].total > 0);
+    }
+
+    // Nur der Text; die Karten bleiben unberührt, wenn sich die Daten nicht geändert haben.
+    function renderSubtitle() {
+        if (!state.board || !state.loadedAt) return;
+        $('shareSubtitle').textContent = subtitle(openCount(state.board), shownColumns().length > 0, state.loadedAt);
+    }
+
     function renderBoard() {
         const board = state.board;
-        const shown = Model.columnsFor(true).filter(({ key }) => board.columns[key].total > 0);
+        const shown = shownColumns();
         $('shareTitle').textContent = state.name;
-        $('shareSubtitle').textContent = subtitle(openCount(board), shown.length > 0);
+        renderSubtitle();
         document.title = `${state.name} – Roadlight`;
 
         if (shown.length === 0) {
@@ -187,8 +208,13 @@
     function accept(data) {
         const raw = JSON.stringify(data);
         setNotice('');
-        // Unverändert: nichts neu zeichnen, damit Fokus und Auswahl ruhig bleiben.
-        if (raw === state.raw && state.board) return;
+        state.loadedAt = new Date();
+        // Unverändert: nur den Stand aktualisieren, die Karten nicht neu zeichnen,
+        // damit Fokus und Auswahl ruhig bleiben.
+        if (raw === state.raw && state.board) {
+            renderSubtitle();
+            return;
+        }
         state.raw = raw;
         state.name = data.board.name;
         state.items = toItems(data.tickets);
@@ -213,12 +239,24 @@
                 show('shareInvalid');
                 return;
             }
+            if (response.status === 429) {
+                state.rateLimited = true;
+                throw new Error('Status 429');
+            }
             if (!response.ok) throw new Error(`Status ${response.status}`);
             accept(await response.json());
             state.fetchedAt = Date.now();
         } catch {
-            if (state.board) setNotice('Aktualisieren hat nicht geklappt.');
-            else show('shareError');
+            const wait = state.rateLimited;
+            state.rateLimited = false;
+            if (state.board) setNotice(wait ? 'Gerade zu viele Abrufe. Warte kurz und versuche es dann erneut.' : 'Aktualisieren hat nicht geklappt.');
+            else {
+                $('shareErrorTitle').textContent = wait ? 'Gerade zu viele Abrufe.' : 'Das Board ließ sich nicht laden.';
+                $('shareErrorText').textContent = wait
+                    ? 'Warte kurz und versuche es dann erneut.'
+                    : 'Prüfe deine Verbindung und versuche es noch einmal.';
+                show('shareError');
+            }
         } finally {
             state.busy = false;
         }
@@ -247,7 +285,9 @@
             else state.openKeys.delete(key);
         }, true);
         document.addEventListener('visibilitychange', () => {
-            if (!document.hidden) refresh();
+            if (document.hidden) return;
+            renderSubtitle();
+            refresh();
         });
         globalScope.addEventListener('online', () => refresh(true));
         refresh(true);
