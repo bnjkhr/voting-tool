@@ -14,6 +14,7 @@ const {
   validateCommentScreenshots,
 } = require('./comment-utils');
 const { compareAdminSuggestions } = require('./admin-suggestion-sort');
+const { submitterReplyTo } = require('./reply-to');
 const suggestionImport = require('../lib/suggestion-import');
 const {
   EMAIL_QUOTA_LOOKBACK_MS,
@@ -1130,10 +1131,15 @@ async function sendAdminNotificationEmail(suggestionId, title, description, appN
     ? `<p style="margin:4px 0;"><strong>Schweregrad:</strong> ${htmlEscape(reportMeta.severity)}</p>`
     : '';
 
+  const replyLine = reportMeta.replyTo
+    ? '<p style="margin:12px 0 4px;">Eine Antwort auf diese Mail geht direkt an die Person, die den Eintrag geschickt hat.</p>'
+    : '';
+
   try {
     const { data, error } = await resend.emails.send({
       from: senderAddress(),
       to: recipients,
+      ...(reportMeta.replyTo ? { replyTo: reportMeta.replyTo } : {}),
       subject: `Neuer ${reportTypeLabel}-Eintrag wartet auf Freigabe: ${title}`,
       html: wrapEmail({
         heading: `Neuer ${reportTypeLabel}-Eintrag`,
@@ -1143,6 +1149,7 @@ async function sendAdminNotificationEmail(suggestionId, title, description, appN
           ${severityLine}
           <p style="margin:4px 0;"><strong>Titel:</strong> ${htmlEscape(title)}</p>
           <p style="margin:4px 0;"><strong>Beschreibung:</strong> ${htmlEscape(description)}</p>
+          ${replyLine}
           <p style="margin:20px 0 0;">${brandButton(adminUrl, adminButtonLabel)}</p>`,
       }),
     });
@@ -2269,7 +2276,7 @@ app.post('/api/tenants/:tenantSlug/apps/:appSlug/suggestions', rateLimit(60000, 
         suggestion.title,
         suggestion.description,
         tenantApp.name,
-        { type: suggestion.type, severity: suggestion.severity || null },
+        { type: suggestion.type, severity: suggestion.severity || null, replyTo: submitterReplyTo(suggestion) },
         recipients,
         tenantSlug
       );
@@ -2902,7 +2909,7 @@ app.post('/api/apps/:appId/suggestions', rateLimit(60000, 3), async (req, res) =
         suggestion.title,
         suggestion.description,
         appData.name,
-        { type: suggestion.type, severity: suggestion.severity || null },
+        { type: suggestion.type, severity: suggestion.severity || null, replyTo: submitterReplyTo(suggestion) },
         recipients
       );
     } catch (emailError) {
